@@ -863,10 +863,23 @@ namespace OmenSuperHub {
     //}
 
     public static byte[] SendOmenBiosWmi(uint commandType, byte[] data, int outputSize, uint command = 0x20008) {
+      uint returnCode;
+      string error;
+      return SendOmenBiosWmiEx(commandType, data, outputSize, command, out returnCode, out error);
+    }
+
+    /// <summary>
+    /// 与 SendOmenBiosWmi 相同，但额外返回 BIOS 的 rwReturnCode 和失败原因。
+    /// 降电压需要区分“命令被 BIOS 拒绝”和“WMI 本身不可用”。
+    /// </summary>
+    public static byte[] SendOmenBiosWmiEx(uint commandType, byte[] data, int outputSize, uint command,
+                                           out uint returnCode, out string error) {
       const string namespaceName = @"root\wmi";
       const string className = "hpqBIntM";
       string methodName = "hpqBIOSInt" + outputSize.ToString();
       byte[] sign = { 0x53, 0x45, 0x43, 0x55 };
+      returnCode = uint.MaxValue;
+      error = null;
 
       try {
         // ① ManagementClass 本身也必须 Dispose
@@ -886,7 +899,10 @@ namespace OmenSuperHub {
           using (var localSearcher = new ManagementObjectSearcher(namespaceName, $"SELECT * FROM {className}"))
           using (var collection = localSearcher.Get()) {
             ManagementObject biosMethods = collection.Cast<ManagementObject>().FirstOrDefault();
-            if (biosMethods == null) return null;
+            if (biosMethods == null) {
+              error = "hpqBIntM WMI class not found";
+              return null;
+            }
 
             using (biosMethods)
             using (var inParams = biosMethods.GetMethodParameters(methodName)) {
@@ -894,19 +910,31 @@ namespace OmenSuperHub {
 
               using (var result = biosMethods.InvokeMethod(methodName, inParams, null)) {
                 using (var outData = result["OutData"] as ManagementBaseObject) {
-                  uint returnCode = (uint)outData["rwReturnCode"];
+                  if (outData == null) {
+                    error = "BIOS WMI returned no OutData";
+                    Logger.Error(": SendOmenBiosWmi: " + $"(CommandType=0x{commandType:X2})" + " - " + error);
+                    return null;
+                  }
 
+                  returnCode = (uint)outData["rwReturnCode"];
                   if (returnCode == 0) {
-                    if (outputSize != 0)
-                      return (byte[])outData["Data"];
-                    else
+                    if (outputSize != 0) {
+                      byte[] output = outData["Data"] as byte[];
+                      if (output == null) {
+                        error = "BIOS WMI returned no Data";
+                        return null;
+                      }
+                      return output;
+                    } else {
                       return Array.Empty<byte>();
+                    }
                   } else {
                     string errorMessage = "";
                     switch (returnCode) {
                       case 0x03: errorMessage = " - Command Not Available"; break;
                       case 0x05: errorMessage = " - Input or Output Size Too Small"; break;
                     }
+                    error = $"BIOS rwReturnCode=0x{returnCode:X2}{errorMessage}";
                     Logger.Error(": SendOmenBiosWmi: " + $"(CommandType=0x{commandType:X2})" + " - Failed: Error " + errorMessage);
                   }
                 }
@@ -915,11 +943,11 @@ namespace OmenSuperHub {
           }
         }
       } catch (ManagementException ex) {
-        string errorMessage = $"- WMI Exception (CommandType=0x{commandType:X2}): {ex.ErrorCode} - {ex.Message}";
-        Logger.Error(": SendOmenBiosWmi:- Failed: Error " + errorMessage);
+        error = $"- WMI Exception (CommandType=0x{commandType:X2}): {ex.ErrorCode} - {ex.Message}";
+        Logger.Error(": SendOmenBiosWmi:- Failed: Error " + error);
       } catch (Exception ex) {
-        string errorMessage = $"- Unexpected Exception (CommandType=0x{commandType:X2}): {ex.Message}";
-        Logger.Error(": SendOmenBiosWmi:- Failed: Error " + errorMessage);
+        error = $"- Unexpected Exception (CommandType=0x{commandType:X2}): {ex.Message}";
+        Logger.Error(": SendOmenBiosWmi:- Failed: Error " + error);
       }
       return null;
     }

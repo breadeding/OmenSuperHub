@@ -661,8 +661,9 @@ namespace OmenSuperHub {
         performanceControlMenu.DropDownItems.Add(cpuPowerMenu);
       }
 
-      ToolStripMenuItem gpuPowerMenu = new ToolStripMenuItem(Strings.GpuPowerControlMenu);
+      BuildCpuVoltageMenu();
 
+      ToolStripMenuItem gpuPowerMenu = new ToolStripMenuItem(Strings.GpuPowerControlMenu);
       ToolStripMenuItem tgpMenu = new ToolStripMenuItem("Tgp");
       tgpMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.PerfTgpTip) { Enabled = false });
       tgpMenu.DropDownItems.Add(new ToolStripSeparator());

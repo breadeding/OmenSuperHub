@@ -656,6 +656,77 @@
     public static string HelpWindowTitle => T(" 帮助", " 說明", " Help");
 
     // ─────────────────────────────────────────────────────────────────────────
+    // CPU 降电压
+    // ─────────────────────────────────────────────────────────────────────────
+    public static string CpuVoltageMenu => T("CPU降电压", "CPU降電壓", "CPU Undervolt");
+    public static string CpuVoltageCoreMenu => T("Core 电压", "Core 電壓", "Core Voltage");
+    public static string CpuVoltageCacheMenu => T("Cache 电压", "Cache 電壓", "Cache Voltage");
+    public static string CpuVoltageTip => T(
+      "选择“不设置”不会写入电压；拖动滑块后松开鼠标写入。BIOS 路径需重启后生效。",
+      "選擇「不設定」不會寫入電壓；拖曳滑桿後放開滑鼠寫入。BIOS 路徑需重新開機後生效。",
+      "Not set does not write voltage. Drag the slider and release to write. The BIOS path takes effect after a reboot.");
+    public static string CpuVoltageCacheTip => T(
+      "Cache 电压需要 XTU 后端；BIOS 路径只能控制 Core。",
+      "Cache 電壓需要 XTU 後端；BIOS 路徑只能控制 Core。",
+      "Cache voltage requires the XTU backend; the BIOS path controls Core only.");
+    public static string CpuVoltageRestoreDefault => T("恢复默认 (0 mV)", "恢復預設 (0 mV)", "Restore Default (0 mV)");
+    public static string SetCpuVoltageSlider => T("拖动滑块设置", "拖曳滑桿設定", "Set with slider");
+    public static string CpuVoltageRefresh => T("重新检测降电压后端", "重新偵測降電壓後端", "Detect Backend Again");
+    public static string CpuVoltageDetecting => T("正在检测降电压后端...", "正在偵測降電壓後端...", "Detecting undervolt backend...");
+    public static string CpuVoltageCurrentUnknown => T(
+      "--（应用时读取）",
+      "--（套用時讀取）",
+      "-- (read when applying)");
+    public static string CpuVoltageStatusBiosFallback => T(
+      "XTU 不可用，已回退 BIOS（仅 Core）",
+      "XTU 不可用，已回退 BIOS（僅 Core）",
+      "XTU unavailable; fell back to BIOS (Core only)");
+    public static string CpuVoltageStatusXtuDirect => T(
+      "可用：XTU（直连 XTU3SERVICE）",
+      "可用：XTU（直連 XTU3SERVICE）",
+      "Available: XTU (direct XTU3SERVICE)");
+    public static string CpuVoltageBackendXtuDirect => T(
+      "后端：XTU（XTU3SERVICE）",
+      "後端：XTU（XTU3SERVICE）",
+      "Backend: XTU (XTU3SERVICE)");
+    public static string CpuVoltageStatusBios => T("可用：BIOS（仅 Core）", "可用：BIOS（僅 Core）", "Available: BIOS (Core only)");
+    public static string CpuVoltageStatusUnavailable => T("当前不可用", "目前不可用", "Unavailable");
+    public static string CpuVoltageBackendBios => T("后端：BIOS", "後端：BIOS", "Backend: BIOS");
+    public static string CpuVoltageBackendNone => T("后端：无", "後端：無", "Backend: none");
+    public static string CpuVoltageCacheRequiresXtu => T(
+      "需要 XTU 后端",
+      "需要 XTU 後端",
+      "Requires the XTU backend");
+    public static string CpuVoltageCurrentCore => T("当前 Core：", "目前 Core：", "Current Core:");
+    public static string CpuVoltageCurrentCache => T("当前 Cache：", "目前 Cache：", "Current Cache:");
+    public static string CpuVoltageWarningTitle => T("降电压风险确认", "降電壓風險確認", "Undervolt Risk");
+    public static string CpuVoltageWarningText => T(
+      "降电压可能导致蓝屏、死机、无法开机或数据丢失。请从小幅度开始，确认稳定后再继续。\n\n是否继续写入电压？确认后不再显示此提示。",
+      "降電壓可能導致藍屏、死機、無法開機或資料遺失。請從小幅度開始，確認穩定後再繼續。\n\n是否繼續寫入電壓？確認後不再顯示此提示。",
+      "Undervolting can cause blue screens, crashes, boot failure, or data loss. Start with a small offset and verify stability.\n\nContinue writing voltage? This warning will not be shown again after you confirm.");
+    public static string CpuVoltageBiosRebootTitle => T("需要重启生效", "需要重新開機生效", "Restart Required");
+    public static string CpuVoltageBiosRebootText => T(
+      "BIOS 降电压已写入。请重启电脑后生效；重启前设置不会反映到实际 CPU 电压。",
+      "BIOS 降電壓已寫入。請重新開機後生效；重新開機前設定不會反映到實際 CPU 電壓。",
+      "The BIOS undervolt has been written. Restart the computer for it to take effect; the setting does not affect the actual CPU voltage until then.");
+    public static string CpuVoltageResetGuideTitle => T("BIOS 重置方法", "BIOS 重置方法", "BIOS Reset Method");
+    public static string CpuVoltageResetGuideHeading => T(
+      "开始降电压前，请先了解 BIOS 重置方法",
+      "開始降電壓前，請先了解 BIOS 重置方法",
+      "Before undervolting, learn how to reset the BIOS");
+    public static string CpuVoltageResetGuideText => T(
+      "降电压后如果出现蓝屏、无法开机或 BIOS 设置异常，可以用下面的方法重置 BIOS：\n\n1. 完全关机。\n2. 按住电源键约 25 秒，不要松开。\n3. 松开后等待几分钟，BIOS将自动重置。\n\n这是 HP 官方说明中最简单的 CMOS 重置方法。如果仍无法开机，请打开下面的 HP 支持页面查看完整步骤。",
+      "降電壓後如果出現藍屏、無法開機或 BIOS 設定異常，可以用下面的方法重置 BIOS：\n\n1. 完全關機。\n2. 按住電源鍵約 25 秒，不要鬆開。\n3. 鬆開後等待幾分鐘，BIOS將自動重置。\n\n這是 HP 官方說明中最簡單的 CMOS 重置方法。如果仍無法開機，請開啟下面的 HP 支援頁面查看完整步驟。",
+      "If undervolting causes a blue screen, boot failure, or abnormal BIOS settings, use this method to reset the BIOS:\n\n1. Shut down completely.\n2. Press and hold the power button for about 25 seconds.\n3. Release it, wait a few minutes, and the BIOS will reset automatically.\n\nThis is the simplest CMOS reset method in HP's official instructions. If the computer still does not boot, open the HP support page below for full steps.");
+    public static string CpuVoltageResetGuideLinkCaption => T(
+      "HP 官方支持页面：", "HP 官方支援頁面：", "HP support page:");
+    public static string CpuVoltageResetGuideOpenLink => T("打开链接", "開啟連結", "Open Link");
+    public static string CpuVoltageResetGuideContinue => T(
+      "我已了解，继续", "我已了解，繼續", "I Understand, Continue");
+    public static string CpuVoltageResetGuideCancel => T("取消", "取消", "Cancel");
+    public static string CpuVoltageApplyFailed => T("降电压写入失败", "降電壓寫入失敗", "Undervolt write failed");
+
+    // ─────────────────────────────────────────────────────────────────────────
     // 内部辅助
     // ─────────────────────────────────────────────────────────────────────────
     private static string T(string zh, string tw, string en) {

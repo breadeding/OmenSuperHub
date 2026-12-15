@@ -107,6 +107,14 @@
     <Reference Include="HP.Omen.Core.Common">
       <HintPath>Resources\HP.Omen.Core.Common.dll</HintPath>
     </Reference>
+    <Reference Include="XtuCommon">
+      <HintPath>Resources\XtuCommon.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="XtuInterface">
+      <HintPath>Resources\XtuInterface.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="HP.Omen.Core.Model.Device">
       <HintPath>Resources\HP.Omen.Core.Model.Device.dll</HintPath>
     </Reference>
@@ -221,6 +229,8 @@
       <Private>True</Private>
     </Reference>
     <Reference Include="System.Management" />
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Net.Sockets, Version=4.1.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
       <HintPath>packages\System.Net.Sockets.4.3.0\lib\net46\System.Net.Sockets.dll</HintPath>
       <Private>True</Private>
@@ -299,11 +309,19 @@
     <Compile Include="FanCurveForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="CpuVoltage\BiosVoltageBackend.cs" />
+    <Compile Include="CpuVoltage\CpuVoltageModels.cs" />
+    <Compile Include="CpuVoltage\CpuVoltageService.cs" />
+    <Compile Include="CpuVoltage\XtuWcfBackend.cs" />
+    <Compile Include="CpuVoltageResetGuideForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="OmenHardware.cs" />
     <Compile Include="HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Program.Config.cs" />
+    <Compile Include="Program.CpuVoltage.cs" />
     <Compile Include="Program.Menu.cs" />
     <Compile Include="Program.OmenKey.cs" />
     <Compile Include="Properties\AssemblyVersion.cs" />
@@ -414,4 +432,9 @@
   <Import Project="packages\Costura.Fody.6.2.0\build\Costura.Fody.targets" Condition="Exists('packages\Costura.Fody.6.2.0\build\Costura.Fody.targets')" />
   <Import Project="packages\NETStandard.Library.2.0.3\build\netstandard2.0\NETStandard.Library.targets" Condition="Exists('packages\NETStandard.Library.2.0.3\build\netstandard2.0\NETStandard.Library.targets')" />
   <Import Project="packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />
+  <!-- Intel XTU WCF 合同不能走 Costura 嵌入，必须 app-local。显式复制，避免不同构建目标漏拷。 -->
+  <Target Name="CopyXtuContracts" AfterTargets="Build;Publish">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Resources\XtuInterface.dll;$(MSBuildProjectDirectory)\Resources\XtuCommon.dll"
+          DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

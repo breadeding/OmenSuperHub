@@ -17,6 +17,7 @@ using HP.Omen.Core.Common.NVidiaApi;
 using HP.Omen.Core.Model.Device.Enums;
 using HP.Omen.Core.Model.Device.Models;
 using Microsoft.Win32;
+using OmenSuperHub.CpuVoltage;
 using NvAPIWrapper.GPU;
 using NvAPIWrapper.Native;
 using NvAPIWrapper.Native.GPU;
@@ -314,6 +315,7 @@ namespace OmenSuperHub {
         checkFloatingTimer.Start();
 
         RestoreConfig();
+        RefreshCpuVoltageUi();
         //Console.WriteLine($"4: {sw.ElapsedMilliseconds}ms");
 
         if (alreadyRead != alreadyReadCode) {
@@ -1538,6 +1540,8 @@ namespace OmenSuperHub {
 
     static void Exit() {
       _pipeCts?.Cancel();
+      // 只释放 XTU WCF 连接，不再管理任何宿主进程。
+      CpuVoltageService.Shutdown();
       if (OmenKeyActions.UsesPipe(omenKey)) {
         OmenKeyOff();
       }

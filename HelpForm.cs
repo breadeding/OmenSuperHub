@@ -182,6 +182,7 @@ namespace OmenSuperHub {
 <p>(9) 如果出现提示GPU功耗异常无法解锁，请尝试重新解锁；</p>
 <p>(10) 修改CPU功率会同时修改PL1与PL2；</p>
 <p>(11) 修改GPU频率限制能实现限制不同级别的功耗，注意该功能不是超频功能。</p>
+<p>(12) CPU降电压支持 BIOS 与 XTU 两条路径：BIOS 仅 Core；XTU 直连 XTU3SERVICE，可分别设置 Core/Cache，无需安装支持包。首次写入前会显示一次风险确认和 BIOS 重置指引（关机后长按电源键约 25 秒，松开后等待几分钟，BIOS将自动重置）；BIOS 写入后需重启生效，“不设置”不会写入电压。</p>
 
 <h2>四. “硬件监控”菜单说明</h2>
 <p>(1) 可选择开启或关闭对应的监控信息，注意如果使用混合模式，在不使用GPU时应关闭GPU监控，否则可能会导致功耗增加。</p>
@@ -249,6 +250,7 @@ namespace OmenSuperHub {
 <p>(9) 若出現GPU功耗異常無法解鎖，請嘗試重新解鎖；</p>
 <p>(10) 修改CPU功率會同時修改PL1與PL2；</p>
 <p>(11) 修改GPU頻率限制能限制不同級別的功耗，注意該功能不是超頻功能。</p>
+<p>(12) CPU降電壓支援 BIOS 與 XTU 兩條路徑：BIOS 僅 Core；XTU 直連 XTU3SERVICE，可分別設定 Core/Cache，無需安裝支援包。首次寫入前會顯示一次風險確認和 BIOS 重置指引（關機後長按電源鍵約 25 秒，鬆開後等待幾分鐘，BIOS將自動重置）；BIOS 寫入後需重新開機生效，「不設定」不會寫入電壓。</p>
 
 <h2>四. 「硬體監控」選單說明</h2>
 <p>(1) 可選擇開啟或關閉對應的監控訊息，注意如果使用混合模式，在不使用GPU時應關閉GPU監控，否則可能會導致功耗增加。</p>
@@ -316,6 +318,7 @@ namespace OmenSuperHub {
 <p>(9) If the GPU power limit anomaly message appears, retry the unlock;</p>
 <p>(10) CPU power changes set both PL1 and PL2;</p>
 <p>(11) GPU clock limit reduces max GPU frequency (not overclocking).</p>
+<p>(12) CPU undervolting supports BIOS and XTU paths: BIOS controls Core only; XTU connects directly to XTU3SERVICE and can set Core/Cache independently, with no support pack required. Before the first write, a one-time risk confirmation and a BIOS reset guide appear (shut down, hold the power button for about 25 seconds, release it, wait a few minutes, and the BIOS will reset automatically). BIOS changes take effect after a reboot; Not set writes nothing.</p>
 
 <h2>4. HW Monitor menu</h2>
 <p>(1) You can choose to enable or disable the corresponding monitoring information. Note that if you are using hybrid mode, you should disable GPU monitoring when the GPU is not in use; otherwise, power consumption may increase.</p>

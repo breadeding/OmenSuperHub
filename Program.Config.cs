@@ -9,6 +9,7 @@ using HP.Omen.Core.Common.NVidiaApi;
 using HP.Omen.Core.Model.Device.Models;
 using Microsoft.Win32;
 using Microsoft.Win32.TaskScheduler;
+using OmenSuperHub.CpuVoltage;
 using static OmenSuperHub.GpuAppManager;
 using static OmenSuperHub.OmenHardware;
 
@@ -291,7 +292,7 @@ namespace OmenSuperHub {
       string file1 = @"C:\Windows\SysWOW64\silent.txt";
       string file2 = @"C:\Windows\SysWOW64\cool.txt";
 
-      // 删除目标文件夹及其内容
+      // 删除旧版自启留下的目标文件夹。
       if (Directory.Exists(targetFolder)) {
         string command = $"rd /s /q \"{targetFolder}\"";
         var result = ExecuteCommand(command);
@@ -734,6 +735,10 @@ namespace OmenSuperHub {
               //key.SetValue("PL4Power", powerLimit4);
               key.SetValue("IccMax", iccMax);
               key.SetValue("AcLoadLine", acLoadline);
+              key.SetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+              key.SetValue("CpuVoltageCacheOffset", cpuVoltageCache);
+              key.SetValue("CpuVoltageWarned", cpuVoltageWarned);
+              key.SetValue("CpuVoltageResetGuideShown", cpuVoltageResetGuideShown);
               SavePresetToRegistry(currentPreset);
             } else {
               switch (configName) {
@@ -869,6 +874,18 @@ namespace OmenSuperHub {
                 case "AcLoadLine":
                   key.SetValue("AcLoadLine", acLoadline);
                   break;
+                case "CpuVoltageCoreOffset":
+                  key.SetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+                  break;
+                case "CpuVoltageCacheOffset":
+                  key.SetValue("CpuVoltageCacheOffset", cpuVoltageCache);
+                  break;
+                case "CpuVoltageWarned":
+                  key.SetValue("CpuVoltageWarned", cpuVoltageWarned);
+                  break;
+                case "CpuVoltageResetGuideShown":
+                  key.SetValue("CpuVoltageResetGuideShown", cpuVoltageResetGuideShown);
+                  break;
                 case "AppLanguage":
                   key.SetValue("AppLanguage", appLanguage);
                   break;
@@ -876,7 +893,7 @@ namespace OmenSuperHub {
                   key.SetValue("AutoFanProtect", autoFanProtect);
                   break;
               }
-              if (configName == "FanTable" || configName == "FanControl" || configName == "TempSensitivity" || configName == "CpuPower" || configName == "TgpPower" || configName == "PpabPower" || configName == "DState" || configName == "GpuClock" || configName == "MaxFrameRate" || configName == "TppPower" || configName == "IccMax" || configName == "AcLoadLine" ||
+              if (configName == "FanTable" || configName == "FanControl" || configName == "TempSensitivity" || configName == "CpuPower" || configName == "TgpPower" || configName == "PpabPower" || configName == "DState" || configName == "GpuClock" || configName == "MaxFrameRate" || configName == "TppPower" || configName == "IccMax" || configName == "AcLoadLine" || configName == "CpuVoltageCoreOffset" || configName == "CpuVoltageCacheOffset" ||
                   configName == "MonitorCPU" || configName == "MonitorGPU" || configName == "MonitorFan" || configName == "MonitorRefreshRate" || configName == "TempDisplayMode" ||
                    configName == "GpuCoreOverclock" || configName == "GpuMemoryOverclock") {
                 SavePresetToRegistry(currentPreset);
@@ -913,6 +930,8 @@ namespace OmenSuperHub {
             tppPower = (string)key.GetValue("TppPower", "null");
             iccMax = (string)key.GetValue("IccMax", "null");
             acLoadline = (string)key.GetValue("AcLoadLine", "null");
+            cpuVoltageCore = (string)key.GetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+            cpuVoltageCache = (string)key.GetValue("CpuVoltageCacheOffset", cpuVoltageCache);
           }
         } else {
           // 自定义预设：从子键读取
@@ -932,6 +951,8 @@ namespace OmenSuperHub {
             tppPower = (string)key.GetValue("TppPower", tppPower);
             iccMax = (string)key.GetValue("IccMax", iccMax);
             acLoadline = (string)key.GetValue("AcLoadLine", acLoadline);
+            cpuVoltageCore = (string)key.GetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+            cpuVoltageCache = (string)key.GetValue("CpuVoltageCacheOffset", cpuVoltageCache);
             monitorCPU = Convert.ToBoolean(key.GetValue("MonitorCPU", monitorCPU));
             if (hasNVIDIAGpu)
               monitorGPU = Convert.ToBoolean(key.GetValue("MonitorGPU", monitorGPU));
@@ -1121,6 +1142,13 @@ namespace OmenSuperHub {
         }
       }
 
+      // CPU 降电压：BIOS 仅 Core，XTU 直连 XTU3SERVICE；首次确认前不自动写入
+      if (CpuVoltageService.ParseOffset(cpuVoltageCore) == null)
+        UpdateCheckedState("cpuVoltageCoreGroup", Strings.NotSet);
+      if (CpuVoltageService.ParseOffset(cpuVoltageCache) == null)
+        UpdateCheckedState("cpuVoltageCacheGroup", Strings.NotSet);
+      CpuVoltageService.ApplyFromConfigAsync();
+
       // GPU 电源状态
       SetGpuPowerState(tgpPower == "on", ppabPower == "on", dState == "normal" ? 1 : 2);
       UpdateCheckedState("tgpPowerGroup", tgpPower == "on" ? Strings.Enable : Strings.Disable);
@@ -1306,6 +1334,7 @@ namespace OmenSuperHub {
             tgpPower = "on"; ppabPower = "on"; dState = "normal";
             gpuCoreOverclock = 120; gpuMemoryOverclock = currentPreset == "PresetExtreme" ? 400 : 0;
             gpuClock = 0; iccMax = "null"; acLoadline = "null";
+            cpuVoltageCore = "null"; cpuVoltageCache = "null";
             switch (currentPreset) {
               case "PresetExtreme":
                 cpuPower = $"{targetPL1Perf} W"; tppPower = $"{targetPL1Perf} W"; maxFrameRate = 0;
@@ -1334,9 +1363,13 @@ namespace OmenSuperHub {
             tppPower = (string)key.GetValue("TppPower", tppPower);
             iccMax = (string)key.GetValue("IccMax", iccMax);
             acLoadline = (string)key.GetValue("AcLoadLine", acLoadline);
+            cpuVoltageCore = (string)key.GetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+            cpuVoltageCache = (string)key.GetValue("CpuVoltageCacheOffset", cpuVoltageCache);
           } else {
             LoadPresetFields(currentPreset);
           }
+          cpuVoltageWarned = (int)key.GetValue("CpuVoltageWarned", 0);
+          cpuVoltageResetGuideShown = (int)key.GetValue("CpuVoltageResetGuideShown", 0);
           LoadMonitorMetricSettings(currentPreset);
 
           var item = FindMenuItemByName(trayIcon.ContextMenuStrip.Items, currentPreset);
@@ -1455,6 +1488,8 @@ namespace OmenSuperHub {
           key.SetValue("TppPower", tppPower);
           key.SetValue("IccMax", iccMax);
           key.SetValue("AcLoadLine", acLoadline);
+          key.SetValue("CpuVoltageCoreOffset", cpuVoltageCore);
+          key.SetValue("CpuVoltageCacheOffset", cpuVoltageCache);
           key.SetValue("MonitorCPU", monitorCPU);
           if (hasNVIDIAGpu)
             key.SetValue("MonitorGPU", monitorGPU);
