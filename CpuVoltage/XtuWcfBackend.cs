@@ -89,6 +89,8 @@ namespace OmenSuperHub.CpuVoltage {
       }
 
       try {
+        // 让 XTU3SERVICE 从硬件重新同步 ActiveValue，避免读到服务缓存中的旧值。
+        try { _channel.RefreshActiveValuesFromHardwareAccess(); } catch { }
         XtuTuningControl core = _channel.GetControl(_coreControl.Id);
         XtuTuningControl cache = _hasCache ? _channel.GetControl(_cacheControl.Id) : default(XtuTuningControl);
         _coreControl = core;

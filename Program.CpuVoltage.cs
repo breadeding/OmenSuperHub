@@ -24,6 +24,7 @@ namespace OmenSuperHub {
     static bool cpuVoltageUiUpdating;
     static bool cpuVoltageProbeStarted;
     static bool cpuVoltageProbingUi;
+    static bool cpuVoltageRefreshingUi;
     static bool cpuVoltageBusyUi;
     static int cpuVoltageCoreHardware;
     static int cpuVoltageCacheHardware;
@@ -33,8 +34,8 @@ namespace OmenSuperHub {
       cpuVoltageMenu.DropDownOpening += (s, e) => {
         if (!cpuVoltageProbeStarted)
           StartCpuVoltageProbe();
-        else if (!cpuVoltageProbingUi && !cpuVoltageBusyUi)
-          RefreshCpuVoltageUi();
+        else if (!cpuVoltageProbingUi && !cpuVoltageBusyUi && !cpuVoltageRefreshingUi)
+          StartCpuVoltageRefresh();
       };
       // 菜单展开期间 Refresh 会跳过 Enabled/Visible 变更，关闭后再同步一次。
       cpuVoltageMenu.DropDownClosed += (s, e) => RefreshCpuVoltageUi();
@@ -142,6 +143,26 @@ namespace OmenSuperHub {
           RefreshCpuVoltageUi();
           if (!ok)
             Logger.Error("CPU 降电压：探测失败：" + (error ?? "没有可用的降电压后端"));
+        }, null);
+      });
+    }
+
+    static void StartCpuVoltageRefresh() {
+      if (cpuVoltageRefreshingUi || cpuVoltageProbingUi || cpuVoltageBusyUi) return;
+      cpuVoltageRefreshingUi = true;
+      Task.Run(() => {
+        string error = null;
+        bool ok = false;
+        try {
+          ok = CpuVoltageService.RefreshReading(out error);
+        } catch (Exception ex) {
+          error = ex.Message;
+        }
+        uiContext.Post(_ => {
+          cpuVoltageRefreshingUi = false;
+          RefreshCpuVoltageUi();
+          if (!ok)
+            Logger.Error("CPU 降电压：刷新当前值失败：" + (error ?? "未知错误"));
         }, null);
       });
     }
