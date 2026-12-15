@@ -18,6 +18,7 @@ using HP.Omen.Core.Model.Device.Enums;
 using HP.Omen.Core.Model.Device.Models;
 using Microsoft.Win32;
 using OmenSuperHub.CpuVoltage;
+using OmenSuperHub.IccMax;
 using NvAPIWrapper.GPU;
 using NvAPIWrapper.Native;
 using NvAPIWrapper.Native.GPU;
@@ -329,6 +330,8 @@ namespace OmenSuperHub {
 
         RestoreConfig();
         RefreshCpuVoltageUi();
+        if (IccMaxService.IsIntelPlatform())
+          StartIccMaxProbe();
         //Console.WriteLine($"4: {sw.ElapsedMilliseconds}ms");
 
         if (alreadyRead != alreadyReadCode) {

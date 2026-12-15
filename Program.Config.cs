@@ -1208,14 +1208,7 @@ namespace OmenSuperHub {
       }
 
       // IccMax
-      if (iccMax == "null") {
-        UpdateCheckedState("iccMaxGroup", Strings.NotSet);
-      } else if (iccMax.Contains(" A")) {
-        if (int.TryParse(iccMax.Replace(" A", "").Trim(), out int ampVal) && ampVal >= 150 && ampVal <= 350) {
-          SetIccMaxByWmi((decimal)ampVal);
-          UpdateCheckedState("iccMaxGroup", iccMax);
-        }
-      }
+      ApplyIccMaxFromConfig();
 
       // AC Loadline
       if (acLoadline == "null") {

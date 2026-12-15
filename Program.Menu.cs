@@ -573,22 +573,7 @@ namespace OmenSuperHub {
       //  }, false));
       //}
       //performanceControlMenu.DropDownItems.Add(pl4Menu);
-      if (platformSettings != null && platformSettings.UnleashedModeMaxIccMax > 0) {
-        ToolStripMenuItem iccMaxMenu = new ToolStripMenuItem(Strings.IccMaxMenu);
-        iccMaxMenu.DropDownItems.Add(CreateMenuItem(Strings.NotSet, "iccMaxGroup", (s, e) => {
-          iccMax = "null";
-          SaveConfig("IccMax");
-        }, true));
-        for (int ampere = 150; ampere <= 350; ampere += 20) {
-          int currentAmpere = ampere;
-          iccMaxMenu.DropDownItems.Add(CreateMenuItem(currentAmpere + " A", "iccMaxGroup", (s, e) => {
-            iccMax = currentAmpere + " A";
-            SetIccMaxByWmi((decimal)currentAmpere);
-            SaveConfig("IccMax");
-          }, false));
-        }
-        performanceControlMenu.DropDownItems.Add(iccMaxMenu);
-      }
+      BuildIccMaxMenu();
       if (IsLoadLineSupported()) {
         ToolStripMenuItem acLoadLineMenu = new ToolStripMenuItem(Strings.AcLoadLineMenu);
         acLoadLineMenu.DropDownItems.Add(CreateMenuItem(Strings.NotSet, "acLoadLineGroup", (s, e) => {

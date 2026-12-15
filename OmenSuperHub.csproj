@@ -313,6 +313,8 @@
     <Compile Include="CpuVoltage\CpuVoltageModels.cs" />
     <Compile Include="CpuVoltage\CpuVoltageService.cs" />
     <Compile Include="CpuVoltage\XtuWcfBackend.cs" />
+    <Compile Include="IccMax\IccMaxService.cs" />
+    <Compile Include="IccMax\XtuIccMaxBackend.cs" />
     <Compile Include="CpuVoltageResetGuideForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -322,6 +324,7 @@
     </Compile>
     <Compile Include="Program.Config.cs" />
     <Compile Include="Program.CpuVoltage.cs" />
+    <Compile Include="Program.IccMax.cs" />
     <Compile Include="Program.Menu.cs" />
     <Compile Include="Program.OmenKey.cs" />
     <Compile Include="Properties\AssemblyVersion.cs" />

@@ -236,6 +236,14 @@
     public static string Unlimited => T("无限制", "無限制", "Unlimited");
 
     public static string IccMaxMenu => T("IccMax", "IccMax", "IccMax");
+    public static string IccMaxXtuDetecting => T("正在检测 XTU IccMax...", "正在偵測 XTU IccMax...", "Detecting XTU IccMax...");
+    public static string IccMaxXtuUnsupported => T("XTU 不支持修改 Core IccMax", "XTU 不支援修改 Core IccMax", "XTU does not support Core IccMax");
+    public static string IccMaxXtuRange => T("XTU 支持：{0} ~ {1} A，步进 {2} A", "XTU 支援：{0} ~ {1} A，步進 {2} A", "XTU supports {0} ~ {1} A, step {2} A");
+    public static string IccMaxCurrent => T("当前：", "目前：", "Current:");
+    public static string SetIccMaxSlider => T("拖动滑块设置 (A)", "拖曳滑桿設定 (A)", "Set with slider (A)");
+    public static string IccMaxRefresh => T("重新检测 XTU IccMax", "重新偵測 XTU IccMax", "Detect XTU IccMax Again");
+    public static string IccMaxApplyFailed => T("设置 IccMax 失败", "設定 IccMax 失敗", "Failed to set IccMax");
+    public static string IccMaxApplyInProgress => T("正在应用 XTU IccMax...", "正在套用 XTU IccMax...", "Applying XTU IccMax...");
     public static string AcLoadLineMenu => T("AC Load Line", "AC Load Line", "AC Load Line");
     public static string CpuPowerMenu => T("CPU功率", "CPU功率", "CPU Power");
     public static string SetCpuPowerSlider => T("拖动滑块设置功率 (W)", "拖動滑桿設定功率 (W)", "Drag slider to set power (W)");
