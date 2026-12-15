@@ -419,7 +419,7 @@ namespace OmenSuperHub {
       }
     }
 
-    public static void ChangeDBVersion(int kind) {
+    public static bool ChangeDBVersion(int kind) {
       string infFileName = "nvpcf.inf";
       string currentPath = AppDomain.CurrentDomain.BaseDirectory;
 
@@ -428,40 +428,70 @@ namespace OmenSuperHub {
       string extractedSysFilePath = Path.Combine(currentPath, "nvpcf.sys");
       string extractedCatFilePath = Path.Combine(currentPath, "nvpcf.CAT");
 
-      ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_inf.inf", extractedInfFilePath);
-      ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_sys.sys", extractedSysFilePath);
-      ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_cat.CAT", extractedCatFilePath);
+      try {
+        if (!ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_inf.inf", extractedInfFilePath) ||
+            !ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_sys.sys", extractedSysFilePath) ||
+            !ExtractResourceToFile("OmenSuperHub.Resources.nvpcf_cat.CAT", extractedCatFilePath)) {
+          return false;
+        }
 
-      string targetVersion = "08/28/2023 31.0.15.3730";
-      string driverFile = Path.Combine(currentPath, "nvpcf.inf");
-      //if (kind == 2) {
-      //  targetVersion = "03/02/2024, 32.0.15.5546";
-      //  driverFile = Path.Combine(currentPath, "nvpcf.inf_560.70", "nvpcf.inf");
-      //}
+        string targetVersion = "08/28/2023 31.0.15.3730";
+        string driverFile = Path.Combine(currentPath, "nvpcf.inf");
+        //if (kind == 2) {
+        //  targetVersion = "03/02/2024, 32.0.15.5546";
+        //  driverFile = Path.Combine(currentPath, "nvpcf.inf_560.70", "nvpcf.inf");
+        //}
 
-      bool hasVersion = false;
+        if (!TryGetNvpcfDriverInfo(infFileName, targetVersion, out bool hasVersion, out List<string> namesToDelete)) {
+          return false;
+        }
 
-      //string tempFilePath = Path.Combine(Path.GetTempPath(), "pnputil_output.txt");
-      //string command = $"pnputil /enum-drivers > \"{tempFilePath}\"";
-      //ExecuteCommand(command);
-      //string output = File.ReadAllText(tempFilePath);
-      //// 读取驱动程序列表文件
-      //var lines = output.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        if (!hasVersion) {
+          // /add-driver 不支持 /force；先确认目标驱动已进入 DriverStore，再删除其他版本。
+          ProcessResult addResult = ExecuteCommand($"pnputil /add-driver \"{driverFile}\" /install");
+          if (addResult.ExitCode != 0) {
+            LogPnpUtilFailure("添加 NVPcf 驱动", addResult);
+            return false;
+          }
 
-      string command = "pnputil /enum-drivers";
-      var result = ExecuteCommand(command);
-      string output = result.Output;
+          // 不能仅凭命令退出码继续删除当前可用驱动，需再次确认目标版本确实存在。
+          if (!TryGetNvpcfDriverInfo(infFileName, targetVersion, out hasVersion, out namesToDelete) || !hasVersion) {
+            Logger.Error("添加 NVPcf 驱动后未在 DriverStore 中找到目标版本，已取消 DB 解锁。");
+            return false;
+          }
+        }
 
-      // 读取驱动程序列表文件
-      var lines = output.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-      //try {
-      //  File.WriteAllLines(Path.Combine(currentPath, "driver.txt"), lines);
-      //} catch (Exception ex) {
-      //  Console.WriteLine($"Error: {ex.Message}");
-      //}
+        foreach (string name in namesToDelete) {
+          ProcessResult deleteResult = ExecuteCommand($"pnputil /delete-driver \"{name}\" /uninstall /force");
+          if (deleteResult.ExitCode != 0) {
+            LogPnpUtilFailure($"删除 NVPcf 驱动包 {name}", deleteResult);
+            return false;
+          }
+        }
 
-      // 记录需要删除的 Published Name
-      var namesToDelete = new List<string>();
+        return true;
+      } catch (Exception ex) {
+        Logger.Error($"ChangeDBVersion 异常: {ex}");
+        return false;
+      } finally {
+        DeleteExtractedFiles(extractedInfFilePath);
+        DeleteExtractedFiles(extractedSysFilePath);
+        DeleteExtractedFiles(extractedCatFilePath);
+      }
+    }
+
+    static bool TryGetNvpcfDriverInfo(string infFileName, string targetVersion,
+        out bool hasVersion, out List<string> namesToDelete) {
+      hasVersion = false;
+      namesToDelete = new List<string>();
+
+      ProcessResult result = ExecuteCommand("pnputil /enum-drivers");
+      if (result.ExitCode != 0) {
+        LogPnpUtilFailure("枚举 NVPcf 驱动", result);
+        return false;
+      }
+
+      string[] lines = result.Output.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
       for (int i = 0; i < lines.Length; i++) {
         if (lines[i].Contains($":      {infFileName}")) {
           // 记录上一行的 Published Name
@@ -471,43 +501,20 @@ namespace OmenSuperHub {
             // 记录 +4 行的 Driver Version
             if (i + 4 < lines.Length && lines[i + 4].Contains(":")) {
               string driverVersion = lines[i + 4].Split(':')[1].Trim();
-
-              if (driverVersion != targetVersion) {
-                //Console.WriteLine("发现其他版本: " + driverVersion);
+              if (driverVersion != targetVersion)
                 namesToDelete.Add(publishedName);
-              } else {
+              else
                 hasVersion = true;
-                //Console.WriteLine("已经存在所需版本!");
-              }
             }
           }
         }
       }
 
-      if (!hasVersion) {
-        ExecuteCommand($"pnputil /add-driver \"{driverFile}\" /install /force");
-        //Console.WriteLine("成功更改DB版本!");
-      }
+      return true;
+    }
 
-      if (namesToDelete.Count > 0) {
-        //Console.WriteLine("找到需要删除的驱动程序包:");
-        foreach (var name in namesToDelete) {
-          //Console.WriteLine($"删除驱动程序包: {name}");
-          ExecuteCommand($"pnputil /delete-driver \"{name}\" /uninstall /force");
-        }
-      } else {
-        //Console.WriteLine("没有需要删除的驱动程序包.");
-      }
-
-      // 清理临时文件
-      //File.Delete(driversListFile);
-
-      // 删除提取的nvpcf文件
-      DeleteExtractedFiles(extractedInfFilePath);
-      DeleteExtractedFiles(extractedSysFilePath);
-      DeleteExtractedFiles(extractedCatFilePath);
-
-      //Console.WriteLine("操作完成.");
+    static void LogPnpUtilFailure(string operation, ProcessResult result) {
+      Logger.Error($"{operation}失败 (ExitCode={result.ExitCode})。Output: {result.Output}; Error: {result.Error}");
     }
 
     public static void ChangeDBState(bool State) {
@@ -518,24 +525,31 @@ namespace OmenSuperHub {
       }
     }
 
-    static void ExtractResourceToFile(string resourceName, string outputFilePath) {
-      using (Stream resourceStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)) {
-        if (resourceStream != null) {
+    static bool ExtractResourceToFile(string resourceName, string outputFilePath) {
+      try {
+        using (Stream resourceStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)) {
+          if (resourceStream == null) {
+            Logger.Error($"无法找到资源: {resourceName}");
+            return false;
+          }
+
           using (FileStream fileStream = new FileStream(outputFilePath, FileMode.Create)) {
             resourceStream.CopyTo(fileStream);
           }
-          //Logger.Info($"资源文件已提取到: {outputFilePath}");
-        } else {
-          Logger.Error($"无法找到资源: {resourceName}");
+          return true;
         }
+      } catch (Exception ex) {
+        Logger.Error($"提取资源 {resourceName} 失败: {ex.Message}");
+        return false;
       }
     }
 
     static void DeleteExtractedFiles(string filePath) {
-      // 删除提取的文件
-      if (File.Exists(filePath)) {
-        File.Delete(filePath);
-        //Console.WriteLine($"删除临时文件:{filePath}");
+      try {
+        if (File.Exists(filePath))
+          File.Delete(filePath);
+      } catch (Exception ex) {
+        Logger.Error($"删除临时文件 {filePath} 失败: {ex.Message}");
       }
     }
 

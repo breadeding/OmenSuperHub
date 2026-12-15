@@ -281,6 +281,10 @@
         "解锁成功！但当前未设置开机自启，解锁后若重启电脑会导致功耗异常，需要重新解锁！",
         "解鎖成功！但目前未設定開機自啟，重啟電腦後功耗將恢復限制，需重新解鎖！",
         "Unlock successful! However, autostart is not enabled. Rebooting will reset the power limit and require re-unlocking.");
+    public static string DbDriverChangeFailed => T(
+        "DB 驱动更换失败，已取消解锁。详细信息请查看日志。",
+        "DB 驅動更換失敗，已取消解鎖。詳細資訊請查看日誌。",
+        "Failed to change the DB driver. Unlocking has been cancelled. See the log for details.");
     public static string Hint => T("提示", "提示", "Info");
     public static string Warning => T("警告", "警告", "Warning");
     public static string Error => T("错误", "錯誤", "Error");

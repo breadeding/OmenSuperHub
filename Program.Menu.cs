@@ -2237,8 +2237,19 @@ namespace OmenSuperHub {
             return;
           }
           if (MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.PerfDbUnlockWarning, Strings.DbUnlockTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) {
+            if (!ChangeDBVersion(1)) {
+              DBVersion = 2;
+              countDB = 0;
+              ChangeDBState(true);
+              performanceControlMenu.Enabled = true;
+              performanceControlMenu.ToolTipText = "";
+              SaveConfig("DBVersion");
+              UpdateCheckedState("DBGroup", Strings.DbNormal);
+              MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.DbDriverChangeFailed, Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+              return;
+            }
+
             DBVersion = 1;
-            ChangeDBVersion(DBVersion);
             countDB = countDBInit;
             // 启用DB驱动
             ChangeDBState(true);
