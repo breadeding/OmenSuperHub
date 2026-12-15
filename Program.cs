@@ -37,20 +37,34 @@ namespace OmenSuperHub {
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
-    // ── 低级鼠标钩子（用于托盘图标滚轮切换预设）──────────────────────────
-    delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+    // ── Raw Input（用于托盘图标滚轮切换预设）─────────────────────────────
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] rawInputDevices, uint deviceCount, uint size);
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern uint GetRawInputData(IntPtr rawInput, uint command, byte[] data, ref uint size, uint headerSize);
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern bool UnhookWindowsHookEx(IntPtr hhk);
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out Point point);
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern IntPtr GetModuleHandle(string lpModuleName);
+    [StructLayout(LayoutKind.Sequential)]
+    struct RAWINPUTDEVICE {
+      public ushort usUsagePage;
+      public ushort usUsage;
+      public uint dwFlags;
+      public IntPtr hwndTarget;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RAWINPUTHEADER {
+      public uint dwType;
+      public uint dwSize;
+      public IntPtr hDevice;
+      public IntPtr wParam;
+    }
 
     // Shell_NotifyIconGetRect：获取托盘图标的屏幕矩形
     [StructLayout(LayoutKind.Sequential)]
@@ -67,21 +81,20 @@ namespace OmenSuperHub {
     [StructLayout(LayoutKind.Sequential)]
     struct RECT { public int left, top, right, bottom; }
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct MSLLHOOKSTRUCT {
-      public Point pt;
-      public int mouseData;
-      public int flags;
-      public int time;
-      public IntPtr dwExtraInfo;
-    }
+    const int WM_INPUT = 0x00FF;
+    const int WM_CLOSE = 0x0010;
+    const uint RID_INPUT = 0x10000003;
+    const uint RIDEV_REMOVE = 0x00000001;
+    const uint RIDEV_INPUTSINK = 0x00000100;
+    const ushort RI_MOUSE_WHEEL = 0x0400;
+    const int WheelDelta = 120;
 
-    const int WH_MOUSE_LL = 14;
-    const int WM_MOUSEWHEEL = 0x020A;
-
-    static IntPtr _mouseHook = IntPtr.Zero;
-    static LowLevelMouseProc _mouseHookProc; // 防止 GC 回收委托
-    static Control _invokeTarget;            // 专用 marshal 控件（句柄在安装钩子前已创建）
+    static Thread _trayRawInputThread;
+    static volatile TrayRawInputWindow _trayRawInputWindow;
+    static volatile bool _trayRawInputStopRequested;
+    static Control _trayScrollInvokeTarget;
+    static int _trayWheelDelta;
+    static byte[] _trayRawInputBuffer = new byte[256];
 
     static byte currentAnimSpeed = 1, currentAnimDirection = 0, currentAnimTheme = 0, currentAnimEffect = 2;
     // 单键RGB当前选中状态（用于菜单勾选，null/-1 表示未选择）
@@ -807,24 +820,117 @@ namespace OmenSuperHub {
       }
     }
 
-    // ── 托盘图标滚轮钩子 ─────────────────────────────────────────────────
-    static void InstallTrayScrollHook() {
-      if (_mouseHook != IntPtr.Zero) return;
+    // ── 托盘图标 Raw Input 滚轮监听 ───────────────────────────────────────
+    sealed class TrayRawInputWindow : NativeWindow {
+      bool _registered;
 
-      // 创建专用 marshal 控件并强制创建窗口句柄，确保 BeginInvoke 可用
-      _invokeTarget = new Control();
-      _invokeTarget.CreateControl(); // 强制创建 HWND
+      public TrayRawInputWindow() {
+        // HWND_MESSAGE：仅接收消息，不创建可见窗口。
+        CreateHandle(new CreateParams {
+          Caption = "OmenSuperHub Tray Raw Input",
+          Parent = new IntPtr(-3)
+        });
+      }
 
-      _mouseHookProc = TrayScrollHookProc;
-      _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseHookProc, GetModuleHandle(null), 0);
+      public bool Register() {
+        var devices = new[] {
+          new RAWINPUTDEVICE {
+            usUsagePage = 0x01,
+            usUsage = 0x02,
+            dwFlags = RIDEV_INPUTSINK,
+            hwndTarget = Handle
+          }
+        };
+        _registered = RegisterRawInputDevices(devices, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)));
+        return _registered;
+      }
+
+      public void Unregister() {
+        if (!_registered) return;
+        var devices = new[] {
+          new RAWINPUTDEVICE {
+            usUsagePage = 0x01,
+            usUsage = 0x02,
+            dwFlags = RIDEV_REMOVE,
+            hwndTarget = IntPtr.Zero
+          }
+        };
+        if (!RegisterRawInputDevices(devices, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) {
+          Logger.Error($"注销托盘 Raw Input 失败，Win32 错误码：{Marshal.GetLastWin32Error()}");
+        }
+        _registered = false;
+      }
+
+      protected override void WndProc(ref Message message) {
+        if (message.Msg == WM_INPUT) {
+          try {
+            ProcessTrayRawInput(message.LParam);
+          } catch (Exception ex) {
+            Logger.Error($"处理托盘 Raw Input 失败: {ex}");
+          }
+        } else if (message.Msg == WM_CLOSE) {
+          Application.ExitThread();
+          return;
+        }
+        base.WndProc(ref message);
+      }
     }
 
-    static void UninstallTrayScrollHook() {
-      if (_mouseHook == IntPtr.Zero) return;
-      UnhookWindowsHookEx(_mouseHook);
-      _mouseHook = IntPtr.Zero;
-      _invokeTarget?.Dispose();
-      _invokeTarget = null;
+    static void StartTrayRawInputListener() {
+      if (_trayRawInputThread != null) return;
+
+      // 在 UI 线程创建 marshal 控件，Raw Input 线程仅通过 BeginInvoke 回投。
+      _trayScrollInvokeTarget = new Control();
+      _trayScrollInvokeTarget.CreateControl();
+      _trayWheelDelta = 0;
+      _trayRawInputStopRequested = false;
+
+      _trayRawInputThread = new Thread(TrayRawInputThreadMain) {
+        IsBackground = true,
+        Name = "TrayRawInput"
+      };
+      _trayRawInputThread.SetApartmentState(ApartmentState.STA);
+      _trayRawInputThread.Start();
+    }
+
+    static void TrayRawInputThreadMain() {
+      TrayRawInputWindow window = null;
+      try {
+        window = new TrayRawInputWindow();
+        if (!window.Register()) {
+          Logger.Error($"注册托盘 Raw Input 失败，Win32 错误码：{Marshal.GetLastWin32Error()}");
+          return;
+        }
+        _trayRawInputWindow = window;
+        if (!_trayRawInputStopRequested) {
+          Application.Run();
+        }
+      } catch (Exception ex) {
+        Logger.Error($"托盘 Raw Input 监听线程异常: {ex}");
+      } finally {
+        window?.Unregister();
+        window?.DestroyHandle();
+        _trayRawInputWindow = null;
+        _trayRawInputThread = null;
+      }
+    }
+
+    static void StopTrayRawInputListener() {
+      _trayRawInputStopRequested = true;
+      var window = _trayRawInputWindow;
+      if (window != null && !PostMessage(window.Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) {
+        Logger.Error($"停止托盘 Raw Input 消息循环失败，Win32 错误码：{Marshal.GetLastWin32Error()}");
+      }
+
+      var thread = _trayRawInputThread;
+      bool stopped = thread == null || thread == Thread.CurrentThread || thread.Join(2000);
+      if (!stopped) {
+        Logger.Error("等待托盘 Raw Input 监听线程退出超时。");
+        return;
+      }
+
+      _trayScrollInvokeTarget?.Dispose();
+      _trayScrollInvokeTarget = null;
     }
 
     // 获取托盘图标屏幕矩形；失败时返回 Rectangle.Empty
@@ -855,22 +961,53 @@ namespace OmenSuperHub {
       return Rectangle.Empty;
     }
 
-    static IntPtr TrayScrollHookProc(int nCode, IntPtr wParam, IntPtr lParam) {
-      if (nCode >= 0 && (int)wParam == WM_MOUSEWHEEL) {
-        var info = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-        Rectangle iconRect = GetTrayIconRect();
-
-        bool isOverTray = !iconRect.IsEmpty && iconRect.Contains(info.pt);
-
-        if (isOverTray) {
-          // mouseData 高 16 位为滚轮增量，向上为正
-          int delta = (short)((info.mouseData >> 16) & 0xFFFF);
-          // 用专用 marshal 控件切回 UI 线程（ContextMenuStrip 在首次打开前没有 HWND）
-          bool up = delta > 0;
-          _invokeTarget?.BeginInvoke(new Action(() => CyclePresetByScroll(up)));
-        }
+    static void ProcessTrayRawInput(IntPtr rawInput) {
+      uint headerSize = (uint)Marshal.SizeOf(typeof(RAWINPUTHEADER));
+      uint dataSize = 0;
+      if (GetRawInputData(rawInput, RID_INPUT, null, ref dataSize, headerSize) != 0 ||
+          dataSize < headerSize + 8) {
+        return;
       }
-      return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+
+      if (_trayRawInputBuffer.Length < dataSize) {
+        _trayRawInputBuffer = new byte[(int)dataSize];
+      }
+      var data = _trayRawInputBuffer;
+      if (GetRawInputData(rawInput, RID_INPUT, data, ref dataSize, headerSize) != dataSize) {
+        return;
+      }
+      if (Marshal.ReadInt32(data, 0) != 0) return; // RIM_TYPEMOUSE
+
+      // RAWMOUSE.usButtonFlags/usButtonData 位于鼠标数据偏移 4/6，兼容 x86/x64。
+      int buttonFlagsOffset = (int)headerSize + 4;
+      ushort buttonFlags = (ushort)Marshal.ReadInt16(data, buttonFlagsOffset);
+      if ((buttonFlags & RI_MOUSE_WHEEL) == 0) return;
+
+      short delta = Marshal.ReadInt16(data, buttonFlagsOffset + 2);
+      if (delta != 0) {
+        HandleTrayRawMouseWheel(delta);
+      }
+    }
+
+    static void HandleTrayRawMouseWheel(short delta) {
+      if (!GetCursorPos(out Point cursorPosition)) return;
+      Rectangle iconRect = GetTrayIconRect();
+      if (iconRect.IsEmpty || !iconRect.Contains(cursorPosition)) {
+        _trayWheelDelta = 0;
+        return;
+      }
+
+      // 高精度滚轮可能每次仅报告小于 120 的增量，累计后再切换预设。
+      _trayWheelDelta += delta;
+      int steps = _trayWheelDelta / WheelDelta;
+      if (steps == 0) return;
+      _trayWheelDelta -= steps * WheelDelta;
+
+      bool scrollUp = steps > 0;
+      int stepCount = Math.Abs(steps);
+      for (int i = 0; i < stepCount; i++) {
+        _trayScrollInvokeTarget?.BeginInvoke(new Action(() => CyclePresetByScroll(scrollUp)));
+      }
     }
 
     // scrollUp=true 向上滚（候选列表向前）；false 向下滚（向后）
@@ -1545,7 +1682,7 @@ namespace OmenSuperHub {
       if (OmenKeyActions.UsesPipe(omenKey)) {
         OmenKeyOff();
       }
-      UninstallTrayScrollHook(); // 卸载鼠标钩子
+      StopTrayRawInputListener(); // 注销 Raw Input 并停止监听线程
       tooltipUpdateTimer.Stop(); // 停止定时器
 
       //openComputer.Close();

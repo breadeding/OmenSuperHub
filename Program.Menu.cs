@@ -55,14 +55,14 @@ namespace OmenSuperHub {
       }
 
       BuildTrayMenu(trayIcon.ContextMenuStrip);
-      // 延迟安装低级鼠标钩子，避免 SetWindowsHookEx 在启动时造成鼠标卡顿
-      var hookDelayTimer = new System.Windows.Forms.Timer { Interval = 10 };
-      hookDelayTimer.Tick += (s, e) => {
-        hookDelayTimer.Stop();
-        hookDelayTimer.Dispose();
-        InstallTrayScrollHook();
+      // 延迟启动 Raw Input 监听，避免增加托盘初始化耗时
+      var rawInputStartTimer = new System.Windows.Forms.Timer { Interval = 10 };
+      rawInputStartTimer.Tick += (s, e) => {
+        rawInputStartTimer.Stop();
+        rawInputStartTimer.Dispose();
+        StartTrayRawInputListener();
       };
-      hookDelayTimer.Start();
+      rawInputStartTimer.Start();
 
       // Initialize tooltip update timer
       tooltipUpdateTimer = new System.Timers.Timer(1000); // Set interval to 1 second (low, default)
