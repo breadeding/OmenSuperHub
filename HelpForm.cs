@@ -147,12 +147,16 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} 更新说明</h2>
 <div class='update-list'>
 <p><strong>新增：</strong></p>
-<li>✨ 新增CPU/GPU频率监控<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>✨ 新增CPU降电压：支持BIOS与XTU路径，XTU可独立设置Core/Cache</li>
+<li>✨ Intel平台新增XTU IccMax控制，其他平台保留WMI路径</li>
+<li>✨ 新增日志大小限制与滚动备份，启动时自动更新机型及硬件信息头</li>
 <p><strong>优化：</strong></p>
-<li>⚡ 优化浮窗显示自适应宽度<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>⚡ 托盘滚轮切换预设改用Raw Input，移除全局鼠标钩子<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
 <p><strong>修复：</strong></p>
-<li>🐛 UMA模式未正确识别显卡是否存在</li>
-<li>🐛 仅使用滚轮调整滑块时不生效/不勾选的问题</li>
+<li>🐛 修复托盘滑块越界导致的崩溃<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
+<li>🐛 修复Windows 26300下DB解锁失败<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
+<li>🐛 修复除尘停止后风扇可能未恢复正转的问题</li>
+<li>🐛 修复NvidiaApi.dll加载失败导致启动中断的问题；失败时仅禁用最大帧率和热切换</li>
 </div>
 
 <p>本项目已开源至 Github：<a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>
@@ -215,12 +219,16 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} 更新說明</h2>
 <div class='update-list'>
 <p><strong>新增：</strong></p>
-<li>✨ 新增CPU/GPU頻率監控<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>✨ 新增CPU降電壓：支援BIOS與XTU路徑，XTU可獨立設定Core/Cache</li>
+<li>✨ Intel平台新增XTU IccMax控制，其他平台保留WMI路徑</li>
+<li>✨ 新增日誌大小限制與循環備份，啟動時自動更新機型及硬體資訊標頭</li>
 <p><strong>優化：</strong></p>
-<li>⚡ 最佳化浮窗顯示自適應寬度<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>⚡ 托盤滾輪切換預設改用Raw Input，移除全域滑鼠鉤子<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
 <p><strong>修復：</strong></p>
-<li>🐛 UMA模式未正確辨識顯示卡是否存在</li>
-<li>🐛 僅使用滾輪調整滑桿時不生效/不勾選的問題</li>
+<li>🐛 修復托盤滑桿越界導致的當機<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
+<li>🐛 修復Windows 26300下DB解鎖失敗<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
+<li>🐛 修復除塵停止後風扇可能未恢復正轉的問題</li>
+<li>🐛 修復NvidiaApi.dll載入失敗導致啟動中斷的問題；失敗時僅停用最大幀率與熱切換</li>
 </div>
 
 <p>本專案已開源至 Github：<a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>
@@ -283,12 +291,16 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} Changelog</h2>
 <div class='update-list'>
 <p><strong>New Features:</strong></p>
-<li>✨ Added CPU/GPU frequency monitoring<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>✨ Added CPU undervolting with BIOS and XTU paths, with independent Core/Cache control via XTU</li>
+<li>✨ Added XTU IccMax control on Intel platforms while retaining the WMI path on other platforms</li>
+<li>✨ Added log size limits and rotating backups, plus a startup header that refreshes system and hardware details</li>
 <p><strong>Improvements:</strong></p>
-<li>⚡ Optimize the adaptive width of floating window display<a href='https://github.com/breadeding/OmenSuperHub/pull/76'> (#76, Helloqiyuan)</a></li>
+<li>⚡ Tray-wheel preset switching now uses Raw Input instead of a global mouse hook<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
 <p><strong>Fixes:</strong></p>
-<li>🐛 UMA mode failed to correctly detect the presence of a graphics card</li>
-<li>🐛 Issue where using only the mouse wheel to adjust the slider had no effect or failed to toggle the checkbox</li>
+<li>🐛 Fixed crashes caused by out-of-range tray slider values<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
+<li>🐛 Fixed DB unlock failures on Windows build 26300<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
+<li>🐛 Fixed fans potentially failing to return to forward rotation after cleaning stops</li>
+<li>🐛 Fixed NvidiaApi.dll load failures blocking startup; only Max Frame Rate and Hot Switch are now disabled on failure</li>
 </div>
 
 <p>This project is open-source on Github: <a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>
