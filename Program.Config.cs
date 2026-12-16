@@ -1189,8 +1189,16 @@ namespace OmenSuperHub {
             System.Threading.Tasks.Task.Run(() => SetGPUClockReset());
             UpdateCheckedState("gpuClockGroup", Strings.Unlimited);
           } else {
-            System.Threading.Tasks.Task.Run(() => SetGPUClockLimit(gpuClock));
-            gpuClockTrackBar.Value = gpuClock / 10;
+            // 先按滑块范围及 10 MHz 粒度规范化，避免把越界旧配置直接下发给硬件。
+            int clockToApply = Math.Min(gpuClock, gpuClockTrackBar.Maximum * 10) / 10 * 10;
+            gpuClock = clockToApply;
+            gpuClockTrackBar.Value = clockToApply / 10;
+            gpuClockValueLabel.Text = string.Format(Strings.CurrentSliderValueTemp, $"{clockToApply} MHz");
+
+            // 使用局部快照，避免异步任务读取到后续变化的静态配置。
+            int clockSnapshot = clockToApply;
+            System.Threading.Tasks.Task.Run(() => SetGPUClockLimit(clockSnapshot));
+            SaveConfig("GpuClock");
             UpdateCheckedState("gpuClockGroup", Strings.SetGpuClockSlider);
           }
         }
