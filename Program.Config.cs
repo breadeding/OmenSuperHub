@@ -1203,7 +1203,7 @@ namespace OmenSuperHub {
           }
         }
 
-        if (maxFrameRateTrackBar != null) {
+        if (nvidiaApiAvailable && maxFrameRateTrackBar != null) {
           if (maxFrameRate >= 0) {
             System.Threading.Tasks.Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
             maxFrameRateTrackBar.Value = FrameRateToIndex(maxFrameRate);

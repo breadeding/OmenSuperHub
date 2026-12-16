@@ -9,6 +9,7 @@ using System.Management;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -124,6 +125,7 @@ namespace OmenSuperHub {
     static bool powerOnline = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Online;
     static bool monitorCPU = true, monitorGPU = true, isConnectedToNVIDIA = true, prevIsConnectedToNVIDIA = true, omenKeyTriggered = false; // isTwoBytePL4 = false;
     static bool hasNVIDIAGpu; // 启动时一次性检测，硬件状态不会改变
+    static bool nvidiaApiAvailable = false; // HP NvidiaApi.dll 可用性，与 NVIDIA 硬件是否存在相互独立
     static string monitorRefreshRate = "low"; // 刷新频率：low=1s, high=0.25s
     static List<int> fanSpeedNow = new List<int> { 20, 20, 0 };
     static float respondSpeed = 0.4f;
@@ -255,14 +257,7 @@ namespace OmenSuperHub {
         var t2 = Task.Run(() => {
           biosVersion = GetBiosVersion();
         });
-        var t3 = Task.Run(() => {
-          hasNVIDIAGpu = HasNvidiaGpu();
-          if (hasNVIDIAGpu) {
-            ExtractAndPreloadNativeDll("NvidiaApi.dll");
-            maxFrameRate = NvApiWrapper.NVAPI_GetMaxFrameRate();
-            graphicsBoostClock = GetGraphicsBoostClock();
-          }
-        });
+        var t3 = Task.Run(InitializeNvidiaCapabilities);
         var t4 = Task.Run(() => kbType = GetKeyboardType());
         var t5 = Task.Run(() => NvGraphicsMode = GetGfxMode());
         var t6 = Task.Run(() => {
@@ -421,34 +416,96 @@ namespace OmenSuperHub {
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
     private static extern IntPtr LoadLibrary(string lpFileName);
 
-    private static void ExtractAndPreloadNativeDll(string dllName) {
-      var currentAssembly = Assembly.GetExecutingAssembly();
+    private static void InitializeNvidiaCapabilities() {
+      try {
+        hasNVIDIAGpu = HasNvidiaGpu();
+        if (!hasNVIDIAGpu)
+          return;
 
-      // 在嵌入资源中查找（资源名通常是 "命名空间.文件名"）
-      var resourceName = currentAssembly
-          .GetManifestResourceNames()
-          .FirstOrDefault(r => r.EndsWith(dllName, StringComparison.OrdinalIgnoreCase));
-
-      if (resourceName == null) {
-        throw new FileNotFoundException($"嵌入资源中找不到 {dllName}");
-      }
-
-      // 释放到程序目录（或 Temp 目录）
-      string outputPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, dllName);
-
-      if (!File.Exists(outputPath)) {
-        using (var stream = currentAssembly.GetManifestResourceStream(resourceName))
-        using (var fs = new FileStream(outputPath, FileMode.Create, FileAccess.Write)) {
-          stream.CopyTo(fs);
+        // NvAPIWrapper 直接访问显卡驱动，不依赖 HP 的 NvidiaApi.dll，独立初始化。
+        try {
+          graphicsBoostClock = GetGraphicsBoostClock();
+        } catch (Exception ex) {
+          graphicsBoostClock = 0;
+          Logger.Error($"NVIDIA Boost Clock 初始化失败，将使用安全滑块范围：{ex}");
         }
-      }
 
-      // 提前加载，之后 DllImport 会自动复用
-      IntPtr handle = LoadLibrary(outputPath);
-      if (handle == IntPtr.Zero) {
-        Logger.Error($"LoadLibrary 失败，错误码: {Marshal.GetLastWin32Error()}");
-      } else {
-        supportHotSwitch = true;
+        nvidiaApiAvailable = ExtractAndPreloadNativeDll("NvidiaApi.dll");
+        supportHotSwitch = nvidiaApiAvailable;
+        if (!nvidiaApiAvailable) {
+          maxFrameRate = -1;
+          Logger.Error("HP NvidiaApi.dll 不可用，已禁用最大帧率和热切换功能；其他 NVIDIA 监控与超频功能保持独立。");
+          return;
+        }
+
+        try {
+          maxFrameRate = NvApiWrapper.NVAPI_GetMaxFrameRate();
+        } catch (Exception ex) {
+          maxFrameRate = -1;
+          nvidiaApiAvailable = false;
+          supportHotSwitch = false;
+          Logger.Error($"NVIDIA 增强功能初始化失败，已降级禁用最大帧率和热切换：{ex}");
+        }
+      } catch (Exception ex) {
+        // t3 由 Task.WaitAll 等待：任何 NVIDIA 增强功能异常都不能中断主程序启动。
+        nvidiaApiAvailable = false;
+        supportHotSwitch = false;
+        maxFrameRate = -1;
+        Logger.Error($"NVIDIA 初始化异常已隔离，主程序将继续启动：{ex}");
+      }
+    }
+
+    private static bool ExtractAndPreloadNativeDll(string dllName) {
+      string outputPath = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, dllName));
+      long? fileSize = null;
+      string fileHash = null;
+      int? win32Error = null;
+
+      try {
+        var currentAssembly = Assembly.GetExecutingAssembly();
+
+        // 在嵌入资源中查找（资源名通常是 "命名空间.文件名"）
+        var resourceName = currentAssembly
+            .GetManifestResourceNames()
+            .FirstOrDefault(r => r.EndsWith(dllName, StringComparison.OrdinalIgnoreCase));
+
+        if (resourceName == null)
+          throw new FileNotFoundException($"嵌入资源中找不到 {dllName}", dllName);
+
+        if (!File.Exists(outputPath)) {
+          using (var stream = currentAssembly.GetManifestResourceStream(resourceName)) {
+            if (stream == null)
+              throw new FileNotFoundException($"无法读取嵌入资源 {resourceName}", resourceName);
+
+            using (var fs = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None)) {
+              stream.CopyTo(fs);
+            }
+          }
+        }
+
+        var fileInfo = new FileInfo(outputPath);
+        fileSize = fileInfo.Length;
+        using (var stream = new FileStream(outputPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var sha256 = SHA256.Create()) {
+          fileHash = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", "");
+        }
+
+        // 提前加载，之后 DllImport 会自动复用。
+        IntPtr handle = LoadLibrary(outputPath);
+        win32Error = handle == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+        string diagnostics = $"Path={outputPath}; Size={fileSize.Value} bytes; SHA256={fileHash}; Win32Error={win32Error.Value}";
+
+        if (handle == IntPtr.Zero) {
+          Logger.Error($"LoadLibrary 加载 {dllName} 失败。{diagnostics}");
+          return false;
+        }
+
+        Logger.Info($"LoadLibrary 加载 {dllName} 成功。{diagnostics}");
+        return true;
+      } catch (Exception ex) {
+        string diagnostics = $"Path={outputPath}; Size={(fileSize.HasValue ? fileSize.Value + " bytes" : "N/A")}; SHA256={fileHash ?? "N/A"}; Win32Error={(win32Error.HasValue ? win32Error.Value.ToString() : "N/A")}";
+        Logger.Error($"释放或加载 {dllName} 失败。{diagnostics}; Exception={ex}");
+        return false;
       }
     }
 

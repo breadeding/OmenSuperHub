@@ -422,7 +422,7 @@ namespace OmenSuperHub {
 
       performanceControlMenu = new ToolStripMenuItem(Strings.PerfControl);
       // 图形模式
-      if (supportHotSwitch) {
+      if (supportHotSwitch && nvidiaApiAvailable) {
         if (NvGraphicsMode == GraphicsSwitcherMode.Optimus || NvGraphicsMode == GraphicsSwitcherMode.Hybrid) {
           var hotSwitchItem = CreateMenuItem(Strings.HotSwitch, null, (s, e) => {
             if (NvApiWrapper.NVAPI_SYS_UIControl(true) != 0)
@@ -839,53 +839,55 @@ namespace OmenSuperHub {
         gpuClockMenu.DropDownItems.Add(gpuClockValueLabel);
         performanceControlMenu.DropDownItems.Add(gpuClockMenu);
 
-        InitFrameRateMap();
-        ToolStripMenuItem maxFrameRateMenu = new ToolStripMenuItem(Strings.MaxFrameRateMenu);
-        maxFrameRateMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.PerfMaxFrameRateTip) { Enabled = false });
-        maxFrameRateMenu.DropDownItems.Add(CreateMenuItem(Strings.NotSet, "maxFrameRateGroup", (s, e) => {
-          maxFrameRate = -1;
-          Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(0));
-          SaveConfig("MaxFrameRate");
-        }, true));
-        maxFrameRateMenu.DropDownItems.Add(CreateMenuItem(Strings.SetMaxFrameRateSlider, "maxFrameRateGroup", (s, e) => { }, false));
-        maxFrameRateTrackBar = new ToolStripTrackBar();
-        maxFrameRateTrackBar.Minimum = 0;
-        maxFrameRateTrackBar.Maximum = Math.Max(0, frameRateMap.Count - 1);
-        maxFrameRateTrackBar.Value = maxFrameRateTrackBar.Maximum;
-        maxFrameRateTrackBar.TickFrequency = maxFrameRateTrackBar.Maximum - maxFrameRateTrackBar.Minimum;
-        maxFrameRateTrackBar.Width = 800;
+        if (nvidiaApiAvailable) {
+          InitFrameRateMap();
+          ToolStripMenuItem maxFrameRateMenu = new ToolStripMenuItem(Strings.MaxFrameRateMenu);
+          maxFrameRateMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.PerfMaxFrameRateTip) { Enabled = false });
+          maxFrameRateMenu.DropDownItems.Add(CreateMenuItem(Strings.NotSet, "maxFrameRateGroup", (s, e) => {
+            maxFrameRate = -1;
+            Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(0));
+            SaveConfig("MaxFrameRate");
+          }, true));
+          maxFrameRateMenu.DropDownItems.Add(CreateMenuItem(Strings.SetMaxFrameRateSlider, "maxFrameRateGroup", (s, e) => { }, false));
+          maxFrameRateTrackBar = new ToolStripTrackBar();
+          maxFrameRateTrackBar.Minimum = 0;
+          maxFrameRateTrackBar.Maximum = Math.Max(0, frameRateMap.Count - 1);
+          maxFrameRateTrackBar.Value = maxFrameRateTrackBar.Maximum;
+          maxFrameRateTrackBar.TickFrequency = maxFrameRateTrackBar.Maximum - maxFrameRateTrackBar.Minimum;
+          maxFrameRateTrackBar.Width = 800;
 
-        maxFrameRateValueLabel = new ToolStripMenuItem(string.Format(Strings.CurrentSliderValueTemp, $"{IndexToFrameRate(maxFrameRateTrackBar.Value)} FPS")) { Enabled = false };
+          maxFrameRateValueLabel = new ToolStripMenuItem(string.Format(Strings.CurrentSliderValueTemp, $"{IndexToFrameRate(maxFrameRateTrackBar.Value)} FPS")) { Enabled = false };
 
-        maxFrameRateTrackBar.MouseDown += (sender, e) => {
-          maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
-          System.Threading.Tasks.Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
-          SaveConfig("MaxFrameRate");
-          UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
-        };
+          maxFrameRateTrackBar.MouseDown += (sender, e) => {
+            maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
+            System.Threading.Tasks.Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
+            SaveConfig("MaxFrameRate");
+            UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
+          };
 
-        maxFrameRateTrackBar.ValueChanged += (sender, e) => {
-          maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
-          Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
-          SaveConfig("MaxFrameRate");
-          if (maxFrameRate > 0) {
-            maxFrameRateValueLabel.Text = string.Format(Strings.CurrentSliderValueTemp, $"{IndexToFrameRate(maxFrameRateTrackBar.Value)} FPS");
-          } else {
-            maxFrameRateValueLabel.Text = string.Format(Strings.CurrentSliderValueTemp, Strings.Unlimited);
-          }
-          UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
-        };
+          maxFrameRateTrackBar.ValueChanged += (sender, e) => {
+            maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
+            Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
+            SaveConfig("MaxFrameRate");
+            if (maxFrameRate > 0) {
+              maxFrameRateValueLabel.Text = string.Format(Strings.CurrentSliderValueTemp, $"{IndexToFrameRate(maxFrameRateTrackBar.Value)} FPS");
+            } else {
+              maxFrameRateValueLabel.Text = string.Format(Strings.CurrentSliderValueTemp, Strings.Unlimited);
+            }
+            UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
+          };
 
-        maxFrameRateTrackBar.MouseUp += (sender, e) => {
-          maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
-          System.Threading.Tasks.Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
-          SaveConfig("MaxFrameRate");
-          UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
-        };
+          maxFrameRateTrackBar.MouseUp += (sender, e) => {
+            maxFrameRate = IndexToFrameRate(maxFrameRateTrackBar.Value);
+            System.Threading.Tasks.Task.Run(() => NvApiWrapper.NVAPI_SetMaxFrameRate(maxFrameRate));
+            SaveConfig("MaxFrameRate");
+            UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
+          };
 
-        maxFrameRateMenu.DropDownItems.Add(maxFrameRateTrackBar);
-        maxFrameRateMenu.DropDownItems.Add(maxFrameRateValueLabel);
-        performanceControlMenu.DropDownItems.Add(maxFrameRateMenu);
+          maxFrameRateMenu.DropDownItems.Add(maxFrameRateTrackBar);
+          maxFrameRateMenu.DropDownItems.Add(maxFrameRateValueLabel);
+          performanceControlMenu.DropDownItems.Add(maxFrameRateMenu);
+        }
 
         ToolStripMenuItem DBMenu = new ToolStripMenuItem(Strings.DbVersionMenu);
         if (platformSettings != null && platformSettings.TppSupport) {
