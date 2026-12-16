@@ -487,7 +487,7 @@ namespace OmenSuperHub {
     }
 
     /// <summary>
-    /// 旧版清洁：触发反转除尘（仅支持单风扇或双风扇，取决于BIOS）
+    /// 旧版清洁：按官方 TriggerLegacyCleanCreek 路径触发或停止反转除尘。
     /// </summary>
     /// <param name="enable">true: 启动反转；false: 停止反转</param>
     /// <returns>是否成功</returns>
@@ -497,7 +497,8 @@ namespace OmenSuperHub {
       if (state == null || state.Length < 4)
         return false;
 
-      // 2. 修改第3字节（索引3）的第7位（0x80）
+      // 2. Trigger 路径始终设置 bit1，再通过 bit7 控制反转方向
+      state[3] |= 0x02;
       if (enable)
         state[3] |= 0x80;
       else
@@ -508,7 +509,7 @@ namespace OmenSuperHub {
       return result != null;
     }
 
-    public static void SetFanLevel(int fanSpeed1, int fanSpeed2, bool fan3 = false, bool fanClean = false) {
+    public static bool SetFanLevel(int fanSpeed1, int fanSpeed2, bool fan3 = false, bool fanClean = false) {
       byte[] data = new byte[fan3 ? 3 : 2];
       if (fanClean) {
         GetFanType(out var types, out var Capabilities);
@@ -526,8 +527,7 @@ namespace OmenSuperHub {
           data[2] = (byte)((fanSpeed1 + fanSpeed2) / 2);
         }
       }
-      SendOmenBiosWmi(0x2E, data, 0);
-      //Console.WriteLine("SetFanLevel: " + fanSpeed * 100);
+      return SendOmenBiosWmi(0x2E, data, 0) != null;
     }
 
     public enum PerformanceModeOnUI {

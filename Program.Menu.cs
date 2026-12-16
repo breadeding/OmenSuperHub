@@ -351,6 +351,7 @@ namespace OmenSuperHub {
           menuText = Strings.CleanCreekLegacyMenuItem;
         fanControlMenu.DropDownItems.Add(CreateMenuItem(menuText, null, (s, e) => {
           if (MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.CleanCreekConfirmMessage, Strings.CleanCreekTitle, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK) {
+            Logger.Info($"CleanCreek start: mode={fanControl}, path={(isFanCleanSupported ? "new" : "legacy")}");
             fanControlMenu.Enabled = false;
             if (isFanCleanSupported) {
               SetMaxFanSpeedOff();
@@ -359,21 +360,14 @@ namespace OmenSuperHub {
               Action start = () => {
                 SetFanLevel(platformSettings.CleanCreekCpuFanSpeed, platformSettings.CleanCreekGpuFanSpeed, Is3FanNb, true);
               };
-              Action stop = () => {
-                fanControlMenu.Enabled = true;
-                RestoreFanControl();  // 恢复原始转速或自动控制
-              };
+              Action stop = () => StopCleanCreekAndRestore(fanControlMenu, false);
               // 显示进度窗体，持续时间从配置读取（单位毫秒）
               StartCleanCreekWithProgress(platformSettings.CleanCreekDuration, Strings.CleanCreekTitle, start, stop);
             } else if (isFanLegacyCleanSupported) {
               SetMaxFanSpeedOff();
               fanControlTimer.Change(Timeout.Infinite, Timeout.Infinite);
               Action start = () => SetLegacyCleanCreek(true);
-              Action stop = () => {
-                fanControlMenu.Enabled = true;
-                SetLegacyCleanCreek(false);
-                RestoreFanControl();
-              };
+              Action stop = () => StopCleanCreekAndRestore(fanControlMenu, true);
               StartCleanCreekWithProgress(platformSettings.CleanCreekDuration, Strings.CleanCreekTitle, start, stop);
             }
           }
@@ -1507,6 +1501,76 @@ namespace OmenSuperHub {
         }
       }
       return null;
+    }
+
+    // 停止除尘时同步恢复正转，再恢复原来的风扇控制模式；不依赖自动调速 timer 或延迟 watchdog。
+    static void StopCleanCreekAndRestore(ToolStripMenuItem fanControlMenu, bool legacy) {
+      try {
+        SetMaxFanSpeedOff();
+
+        bool restored;
+        if (legacy) {
+          restored = ClearLegacyCleanCreekWithRetry();
+        } else {
+          int forwardSpeed = GetCleanCreekRestoreSpeed();
+          Logger.Info($"CleanCreek stop: mode={fanControl}, forward level={forwardSpeed}, path=new");
+          restored = SetFanLevelWithRetry(forwardSpeed, forwardSpeed, Is3FanNb);
+        }
+
+        if (!restored) {
+          Logger.Error($"CleanCreek stop: failed to restore forward rotation, path={(legacy ? "legacy" : "new")}");
+        }
+      } catch (Exception ex) {
+        Logger.Error($"CleanCreek stop: {ex.Message}");
+      } finally {
+        fanControlMenu.Enabled = true;
+        RestoreFanControl();
+      }
+    }
+
+    static bool SetFanLevelWithRetry(int fanSpeed1, int fanSpeed2, bool fan3) {
+      for (int i = 0; i < 3; i++) {
+        if (SetFanLevel(fanSpeed1, fanSpeed2, fan3))
+          return true;
+        if (i < 2)
+          Thread.Sleep(100);
+      }
+      return false;
+    }
+
+    // 优先沿用当前模式的有效档位；取不到时使用固定正转档位，避免自动模式无温度时保持反转。
+    static int GetCleanCreekRestoreSpeed() {
+      if (fanControl != null && fanControl.Contains(" RPM")) {
+        int rpm;
+        if (int.TryParse(fanControl.Replace(" RPM", "").Trim(), out rpm) && rpm > 0)
+          return Math.Max(1, rpm / 100);
+      }
+
+      if (fanControl == "auto") {
+        int autoSpeed = GetFanSpeedForTemperature() / 100;
+        if (autoSpeed > 0)
+          return autoSpeed;
+      }
+
+      if (fanControl != null && fanControl.Contains("max") && platformMaxFanSpeed.HasValue && platformMaxFanSpeed.Value > 0)
+        return platformMaxFanSpeed.Value / 100;
+
+      return 50;
+    }
+
+    // Legacy 停止后确认 bit7 已清除；bit1 由 SetLegacyCleanCreek 按 Trigger 协议设置。
+    static bool ClearLegacyCleanCreekWithRetry() {
+      for (int i = 0; i < 3; i++) {
+        if (i > 0)
+          Thread.Sleep(200);
+        if (!SetLegacyCleanCreek(false))
+          continue;
+
+        byte[] state = SendOmenBiosWmi(44, null, 4, 1);
+        if (state != null && state.Length >= 4 && (state[3] & 0x80) == 0)
+          return true;
+      }
+      return false;
     }
 
     public static void StartCleanCreekWithProgress(int durationMs, string title, Action startCleanAction, Action stopCleanAction) {
