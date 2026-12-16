@@ -285,6 +285,7 @@ namespace OmenSuperHub {
         //Console.WriteLine($"1: {sw.ElapsedMilliseconds}ms");
         Task.WaitAll(t1, t2, t3, t4, t5, t6, t7, t8, t9);
         //Console.WriteLine($"2: {sw.ElapsedMilliseconds}ms");
+        UpdateStartupHardwareInfoLog();
 
         if (FourZoneSupportHelper.IsAnimationSupported(kbType, deviceType, cycleNumber)) {
           supportAni = true;
@@ -394,6 +395,51 @@ namespace OmenSuperHub {
       return "未知";
     }
 
+    private static void UpdateStartupHardwareInfoLog() {
+      try {
+        string cpuModel;
+        try {
+          cpuModel = GetCpuModel();
+        } catch (Exception ex) {
+          cpuModel = "未知";
+          Debug.WriteLine($"GetCpuModel for startup log failed: {ex}");
+        }
+
+        var gpuNames = GetAllGpuNamesList();
+        var entries = new List<KeyValuePair<string, string>> {
+          new KeyValuePair<string, string>("Model", deviceDisplayName),
+          new KeyValuePair<string, string>("DeviceType", deviceType.ToString()),
+          new KeyValuePair<string, string>("SystemSSID", systemSSID),
+          new KeyValuePair<string, string>("SKU", sku),
+          new KeyValuePair<string, string>("BIOS", biosVersion),
+          new KeyValuePair<string, string>("CPU", cpuModel),
+          new KeyValuePair<string, string>("GPU", string.Join("; ", gpuNames)),
+          new KeyValuePair<string, string>("RAM", GetTotalPhysicalMemoryText()),
+          new KeyValuePair<string, string>("OS", $"{Environment.OSVersion.VersionString} {(Environment.Is64BitOperatingSystem ? "x64" : "x86")}")
+        };
+        Logger.UpdateStartupHeader(entries);
+      } catch (Exception ex) {
+        // 硬件信息仅用于诊断，不应影响主程序初始化。
+        Debug.WriteLine($"UpdateStartupHardwareInfoLog failed: {ex}");
+      }
+    }
+
+    private static string GetTotalPhysicalMemoryText() {
+      try {
+        using (var searcher = new ManagementObjectSearcher("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem"))
+        using (var collection = searcher.Get()) {
+          foreach (ManagementObject obj in collection) {
+            ulong bytes = Convert.ToUInt64(obj["TotalPhysicalMemory"]);
+            double gib = bytes / 1073741824.0;
+            return $"{gib.ToString("F1", CultureInfo.InvariantCulture)} GiB";
+          }
+        }
+      } catch (Exception ex) {
+        Debug.WriteLine($"GetTotalPhysicalMemory for startup log failed: {ex}");
+      }
+      return "未知";
+    }
+
     public static bool HasIntelCpu() {
       try {
         using (var searcher = new ManagementObjectSearcher(
@@ -500,7 +546,7 @@ namespace OmenSuperHub {
           return false;
         }
 
-        Logger.Info($"LoadLibrary 加载 {dllName} 成功。{diagnostics}");
+        Debug.WriteLine($"LoadLibrary 加载 {dllName} 成功。{diagnostics}");
         return true;
       } catch (Exception ex) {
         string diagnostics = $"Path={outputPath}; Size={(fileSize.HasValue ? fileSize.Value + " bytes" : "N/A")}; SHA256={fileHash ?? "N/A"}; Win32Error={(win32Error.HasValue ? win32Error.Value.ToString() : "N/A")}";

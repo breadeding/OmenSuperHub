@@ -143,12 +143,7 @@ namespace OmenSuperHub {
           iccMaxProbingUi = false;
           RefreshIccMaxUi();
           IccMaxXtuInfo info = IccMaxService.XtuInfo;
-          if (ok && info != null) {
-            Logger.Info(string.Format("IccMax：XTU 支持 Core IccMax，范围 {0} ~ {1} A，步进 {2} A",
-              IccMaxService.FormatNumber(info.MinFinite),
-              IccMaxService.FormatNumber(info.MaxFinite),
-              IccMaxService.FormatNumber(info.Step)));
-          } else {
+          if (!ok || info == null) {
             Logger.Error("IccMax：XTU 不可用：" + (IccMaxService.XtuError ?? error ?? "未知错误"));
           }
         }, null);
@@ -268,8 +263,6 @@ namespace OmenSuperHub {
               UpdateCheckedState("iccMaxGroup", null, targetItem);
             if (!string.IsNullOrEmpty(result.Warning))
               Logger.Error("IccMax：" + result.Warning);
-            Logger.Info("IccMax：已应用 " + (unlimited ? Strings.Unlimited : IccMaxService.FormatAmps(amps)) +
-              (result.RequiresReboot ? "；需要重启后生效" : ""));
           }
           RefreshIccMaxUi();
           if (!result.Success) {
