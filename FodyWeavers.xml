@@ -1,5 +1,5 @@
 ﻿<Weavers xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="FodyWeavers.xsd">
-  <!-- Intel XTU 的 WCF 契约必须在 app-local 以独立程序集加载；
-       嵌入 Costura 后再加载会导致 ChannelFactory 的类型身份不一致。 -->
-  <Costura ExcludeAssemblies="XtuInterface&#xD;&#xA;XtuCommon" />
+  <!-- Intel XTU 的 WCF 契约程序集（XtuInterface、XtuCommon）随其他依赖一起由 Costura 嵌入 exe，
+       运行时直接从嵌入资源加载，无需在 exe 同目录放置额外 DLL。 -->
+  <Costura />
 </Weavers>

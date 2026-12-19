@@ -107,6 +107,7 @@
     <Reference Include="HP.Omen.Core.Common">
       <HintPath>Resources\HP.Omen.Core.Common.dll</HintPath>
     </Reference>
+    <!-- XtuCommon/XtuInterface 由 Costura 嵌入 exe，单文件即可运行，无需额外携带 DLL。 -->
     <Reference Include="XtuCommon">
       <HintPath>Resources\XtuCommon.dll</HintPath>
       <Private>True</Private>
@@ -435,9 +436,4 @@
   <Import Project="packages\Costura.Fody.6.2.0\build\Costura.Fody.targets" Condition="Exists('packages\Costura.Fody.6.2.0\build\Costura.Fody.targets')" />
   <Import Project="packages\NETStandard.Library.2.0.3\build\netstandard2.0\NETStandard.Library.targets" Condition="Exists('packages\NETStandard.Library.2.0.3\build\netstandard2.0\NETStandard.Library.targets')" />
   <Import Project="packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />
-  <!-- Intel XTU WCF 合同不能走 Costura 嵌入，必须 app-local。显式复制，避免不同构建目标漏拷。 -->
-  <Target Name="CopyXtuContracts" AfterTargets="Build;Publish">
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\Resources\XtuInterface.dll;$(MSBuildProjectDirectory)\Resources\XtuCommon.dll"
-          DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-  </Target>
 </Project>
