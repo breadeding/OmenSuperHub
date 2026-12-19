@@ -1,0 +1,189 @@
+//Format: [X, Y, Width, Height, Name]
+// you'll only input the Name for the button.
+// Note that you should list them by byte order, thus could be added in the same order as byte defined in spec.
+// and can then control them (HW & UI) easily in following steps.
+[
+  [ 352, 125, 25, 21, "KeyEsc" ], // byte 0 [page1, row1]
+  [ 380, 125, 25, 21, "KeyF1" ],
+  [ 408, 125, 25, 21, "KeyF2" ],
+  [ 436, 125, 25, 21, "KeyF3" ],
+  [ 464, 125, 25, 21, "KeyF4" ],
+  [ 492, 125, 25, 21, "KeyF5" ],
+  [ 352, 125, 25, 21, "KeyEsc" ],
+  [ 380, 125, 25, 21, "KeyF1" ],
+  [ 408, 125, 25, 21, "KeyF2" ],
+  [ 436, 125, 25, 21, "KeyF3" ],
+
+  [ 464, 125, 25, 21, "KeyF4" ], // byte10 [page1, row2]
+  [ 492, 125, 25, 21, "KeyF5" ],
+  [ 352, 149, 19, 26, "KeyTilde" ],
+  [ 374, 149, 26, 26, "Key1" ],
+  [ 403, 149, 26, 26, "Key2" ],
+  [ 432, 149, 26, 26, "Key3" ],
+  [ 461, 149, 26, 26, "Key4" ],
+  [ 490, 149, 26, 26, "Key5" ],
+  [ 352, 149, 19, 26, "KeyTilde" ],
+  [ 389, 178, 26, 26, "KeyQ" ],
+
+  [ 418, 178, 26, 26, "KeyW" ], // byte20 [page1, row3]
+  [ 447, 178, 26, 26, "KeyE" ],
+  [ 476, 178, 26, 26, "KeyR" ],
+  [ 505, 178, 26, 26, "KeyT" ],
+  [ 352, 178, 34, 26, "KeyTab" ],
+  [ 352, 178, 34, 26, "KeyTab" ],
+  [ 396, 207, 26, 26, "KeyA" ],
+  [ 425, 207, 26, 26, "KeyS" ],
+  [ 454, 207, 26, 26, "KeyD" ],
+  [ 483, 207, 26, 26, "KeyF" ],
+
+  [ 352, 207, 41, 26, "KeyCaps" ], // byte30 [page1, row4]
+  [ 352, 207, 41, 26, "KeyCaps" ],
+  [ 352, 207, 41, 26, "KeyCaps" ],
+  [ 410, 236, 26, 26, "KeyZ" ],
+  [ 439, 236, 26, 26, "KeyX" ],
+  [ 468, 236, 26, 26, "KeyC" ],
+  [ 352, 236, 55, 26, "KeyShiftL" ],
+  [ 352, 236, 55, 26, "KeyShiftL" ],
+  [ 352, 236, 55, 26, "KeyShiftL" ],
+  [ 352, 236, 55, 26, "KeyShiftL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 352, 236, 55, 26, "KeyShiftL" ], // byte40 [page1, row5] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 497, 236, 26, 26, "KeyV" ],
+  [ 352, 265, 26, 26, "KeyCtrlL" ],
+  [ 381, 265, 26, 26, "KeyFNL" ],
+  [ 410, 265, 26, 26, "KeyWin" ],
+  [ 439, 265, 26, 26, "KeyAltL" ],
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 439, 265, 26, 26, "KeyAltL" ], // byte50 [page1, row6] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 439, 265, 26, 26, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 520, 125, 25, 21, "KeyF6" ], // byte60 [page2, row1]
+  [ 548, 125, 25, 21, "KeyF7" ],
+  [ 576, 125, 25, 21, "KeyF8" ],
+  [ 604, 125, 25, 21, "KeyF9" ],
+  [ 632, 125, 25, 21, "KeyF10" ],
+  [ 660, 125, 25, 21, "KeyF11" ],
+  [ 520, 125, 25, 21, "KeyF6" ],
+  [ 548, 125, 25, 21, "KeyF7" ],
+  [ 576, 125, 25, 21, "KeyF8" ],
+  [ 604, 125, 25, 21, "KeyF9" ],
+
+  [ 632, 125, 25, 21, "KeyF10" ], // byte70 [page2, row2]
+  [ 660, 125, 25, 21, "KeyF11" ],
+  [ 519, 149, 26, 26, "Key6" ],
+  [ 548, 149, 26, 26, "Key7" ],
+  [ 577, 149, 26, 26, "Key8" ],
+  [ 606, 149, 26, 26, "Key9" ],
+  [ 635, 149, 26, 26, "Key0" ],
+  [ 664, 149, 26, 26, "KeyHyphen" ],
+  [ 534, 178, 26, 26, "KeyY" ],
+  [ 563, 178, 26, 26, "KeyU" ],
+
+  [ 592, 178, 26, 26, "KeyI" ], // byte80 [page2, row3]
+  [ 621, 178, 26, 26, "KeyO" ],
+  [ 650, 178, 26, 26, "KeyP" ],
+  [ 679, 178, 26, 26, "KeyBracketsL" ],
+  [ 512, 207, 26, 26, "KeyG" ],
+  [ 541, 207, 26, 26, "KeyH" ],
+  [ 570, 207, 26, 26, "KeyJ" ],
+  [ 599, 207, 26, 26, "KeyK" ],
+  [ 628, 207, 26, 26, "KeyL" ],
+  [ 657, 207, 26, 26, "KeyColon" ],
+
+  [ 526, 236, 26, 26, "KeyB" ], // byte90 [page2, row4]
+  [ 555, 236, 26, 26, "KeyN" ],
+  [ 584, 236, 26, 26, "KeyM" ],
+  [ 613, 236, 26, 26, "KeyComma" ],
+  [ 642, 236, 26, 26, "KeyDot" ],
+  [ 671, 236, 26, 26, "KeySlash" ],
+  [ 468, 265, 185, 30, "KeySpace" ],
+  [ 468, 265, 185, 30, "KeySpace" ],
+  [ 468, 265, 185, 30, "KeySpace" ],
+  [ 468, 265, 185, 30, "KeySpace" ],
+
+  [ 468, 265, 185, 30, "KeySpace" ], // byte100 [page2, row5]
+  [ 468, 265, 185, 30, "KeySpace" ],
+  [ 656, 265, 26, 26, "KeyAltR" ],
+  [ 685, 265, 26, 26, "KeyMouseR" ],
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 685, 265, 26, 26, "KeyMouseR" ], // byte110 [page2, row6] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 685, 265, 26, 26, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 688, 125, 25, 21, "KeyF12" ], // byte120 [page3, row1]
+  [ 716, 125, 25, 21, "KeyPower" ],
+  [ 744, 125, 25, 21, "KeyDel" ],
+  [ 777, 125, 25, 21, "KeyOmen" ],
+  [ 805, 125, 25, 21, "KeyNumPad" ],
+  [ 833, 125, 25, 21, "KeyPrtSC" ],
+  [ 688, 125, 25, 21, "KeyF12" ],
+  [ 716, 125, 25, 21, "KeyPower" ],
+  [ 744, 125, 25, 21, "KeyDel" ],
+  [ 777, 125, 25, 21, "KeyOmen" ],
+
+  [ 805, 125, 25, 21, "KeyNumPad" ], // byte130 [page3, row2]
+  [ 833, 125, 25, 21, "KeyPrtSC" ],
+  [ 693, 149, 26, 26, "KeyEqual" ],
+  [ 722, 149, 47, 26, "KeyBack" ],
+  [ 722, 149, 47, 26, "KeyBack" ],
+  [ 722, 149, 47, 26, "KeyBack" ],
+  [ 737, 178, 32, 26, "KeyBackslash" ],
+  [ 737, 178, 32, 26, "KeyBackslash" ],
+  [ 777, 149, 25, 26, "KeyIns" ],
+  [ 777, 149, 25, 26, "KeyIns" ],
+
+  [ 805, 149, 25, 26, "KeyHome" ], // byte140 [page3, row3]
+  [ 805, 149, 25, 26, "KeyHome" ],
+  [ 833, 149, 25, 26, "KeyPageUp" ],
+  [ 833, 149, 25, 26, "KeyPageUp" ],
+  [ 777, 178, 25, 26, "KeyPause" ],
+  [ 777, 178, 25, 26, "KeyPause" ],
+  [ 805, 178, 25, 26, "KeyEnd" ],
+  [ 805, 178, 25, 26, "KeyEnd" ],
+  [ 833, 178, 25, 26, "KeyPageDn" ],
+  [ 833, 178, 25, 26, "KeyPageDn" ],
+
+  [ 708, 178, 26, 26, "KeyBracketsR" ], // byte150 [page3, row4]
+  [ 686, 207, 26, 26, "KeyQuote" ],
+  [ 715, 207, 54, 26, "KeyEnter" ],
+  [ 715, 207, 54, 26, "KeyEnter" ],
+  [ 715, 207, 54, 26, "KeyEnter" ],
+  [ 715, 207, 54, 26, "KeyEnter" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 700, 236, 69, 26, "KeyShiftR" ],
+  [ 700, 236, 69, 26, "KeyShiftR" ],
+  [ 700, 236, 69, 26, "KeyShiftR" ],
+  [ 805, 236, 25, 26, "KeyArrUP" ],
+
+  [ 700, 236, 69, 26, "KeyShiftR" ], // byte160 [page3, row4] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 700, 236, 69, 26, "KeyShiftR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 714, 265, 26, 26, "KeyFNR" ],
+  [ 743, 265, 26, 26, "KeyCtrlR" ],
+  [ 777, 265, 25, 26, "KeyArrLeft" ],
+  [ 805, 265, 25, 26, "KeyArrDown" ],
+  [ 833, 265, 25, 26, "KeyArrRight" ]
+]

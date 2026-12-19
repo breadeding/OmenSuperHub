@@ -100,19 +100,6 @@ namespace OmenSuperHub {
     static int _trayWheelDelta;
     static byte[] _trayRawInputBuffer = new byte[256];
 
-    static byte currentAnimSpeed = 1, currentAnimDirection = 0, currentAnimTheme = 0, currentAnimEffect = 2;
-    // 单键RGB当前选中状态（用于菜单勾选，null/-1 表示未选择）
-    static string perKeyStaticColorSel = null;
-    static string perKeyAnimationSel = null;
-    static int perKeyBrightnessSel = -1;
-    // 四分区/灯条颜色选择状态（key = device tag, value = 颜色名称；null 表示自定义或未选）
-    static string zoneGlobalColorSel_Keyboard = null;
-    static string zoneGlobalColorSel_LightBar = null;
-    static string[] zoneColorSel_Keyboard = new string[4];
-    static string[] zoneColorSel_LightBar = new string[4];
-    // 四分区/灯条 WMI 协议选择（默认 BasicFourZone；用户可在菜单中切换并持久化）
-    static LightingControlInterface kbControlInterface = LightingControlInterface.BasicFourZone;
-    static LightingControlInterface lbControlInterface = LightingControlInterface.Dojo;
     static int DBVersion = 2, countDB = 0, countDBInit = 10, tryTimes = 0, maxRetry = 5, CPULimitDB = 20;
     static ToolStripMenuItem performanceControlMenu;
     static int textSize = 40;
@@ -1998,6 +1985,7 @@ namespace OmenSuperHub {
 
       //openComputer.Close();
       StopHardwareMonitor();
+      App.Lighting.NotebookLightingRuntime.ShutdownCurrent();
       Application.Exit();
     }
 

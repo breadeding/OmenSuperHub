@@ -1,0 +1,192 @@
+//Format: [X offset, Y offset, Width, Height, Name]
+// If Name == empty string then the next key will change the row
+// Format: [New X, New Y , Width, Height, Keep here empty]
+// you'll only input the Name for the button.
+// Note that you should list them by byte order, thus could be added in the same order as byte defined in spec.
+// and can then control them (HW & UI) easily in following steps.
+[
+  [ 352.0, 125.0, 24.0, 19.0, "KeyP1" ], // byte 0 [page1, row1]
+  [ 386.0, 125.0, 24.0, 19.0, "KeyEsc" ],
+  [ 412.0, 125.0, 24.0, 19.0, "KeyF1" ],
+  [ 438.0, 125.0, 24.0, 19.0, "KeyF2" ],
+  [ 464.0, 125.0, 24.0, 19.0, "KeyF3" ],
+  [ 490.0, 125.0, 24.0, 19.0, "KeyF4" ],
+  [ 352.0, 125.0, 24.0, 19.0, "KeyP1" ],
+  [ 386.0, 125.0, 24.0, 19.0, "KeyEsc" ],
+  [ 412.0, 125.0, 24.0, 19.0, "KeyF1" ],
+  [ 438.0, 125.0, 24.0, 19.0, "KeyF2" ],
+
+  [ 464.0, 125.0, 24.0, 19.0, "KeyF3" ], // byte10 [page1, row2]
+  [ 490.0, 125.0, 24.0, 19.0, "KeyF4" ],
+  [ 352.0, 147.0, 24.0, 24.0, "KeyP2" ],
+  [ 386.0, 147.0, 24.0, 24.0, "KeyTilde" ],
+  [ 412.0, 147.0, 25.0, 24.0, "Key1" ],
+  [ 439.0, 147.0, 25.0, 24.0, "Key2" ],
+  [ 466.0, 147.0, 25.0, 24.0, "Key3" ],
+  [ 493.0, 147.0, 25.0, 24.0, "Key4" ],
+  [ 352.0, 174.0, 24.0, 24.0, "KeyP3" ],
+  [ 386.0, 174.0, 37.0, 24.0, "KeyTab" ],
+
+  [ 425.0, 174.0, 25.0, 24.0, "KeyQ" ], // byte20 [page1, row3]
+  [ 452.0, 174.0, 25.0, 24.0, "KeyW" ],
+  [ 479.0, 174.0, 25.0, 24.0, "KeyE" ],
+  [ 506.0, 174.0, 25.0, 24.0, "KeyR" ],
+  [ 352.0, 201.0, 24.0, 24.0, "KeyP4" ],
+  [ 386.0, 174.0, 37.0, 24.0, "KeyTab" ],
+  [ 386.0, 201.0, 44.0, 24.0, "KeyCaps" ],
+  [ 386.0, 201.0, 44.0, 24.0, "KeyCaps" ],
+  [ 432.0, 201.0, 25.0, 24.0, "KeyA" ],
+  [ 459.0, 201.0, 25.0, 24.0, "KeyS" ],
+
+  [ 352.0, 228.0, 24.0, 24.0, "KeyP5" ], // byte30 [page1, row4]
+  [ 386.0, 174.0, 37.0, 24.0, "KeyTab" ],
+  [ 445.0, 228.0, 25.0, 24.0, "KeyZ" ],
+  [ 472.0, 228.0, 25.0, 24.0, "KeyX" ],
+  [ 499.0, 228.0, 25.0, 24.0, "KeyC" ],
+  [ 486.0, 201.0, 25.0, 24.0, "KeyD" ],
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ],
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ],
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ],
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ], // byte40 [page1, row5]  //some of the bytes are empty but fill it up here for easy control to UI
+  [ 386.0, 228.0, 57.0, 24.0, "KeyShiftL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 352.0, 255.0, 24.0, 24.0, "KeyP6" ],
+  [ 386.0, 255.0, 24.0, 24.0, "KeyCtrlL" ],
+  [ 412.0, 255.0, 25.0, 24.0, "KeyFNL" ],
+  [ 439.0, 255.0, 25.0, 24.0, "KeyWin" ],
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ],
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], // byte50 [page1, row6] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 466.0, 255.0, 25.0, 24.0, "KeyAltL" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 516.0, 125.0, 24.0, 19.0, "KeyF5" ], // byte60 [page2, row1]
+  [ 542.0, 125.0, 24.0, 19.0, "KeyF6" ],
+  [ 568.0, 125.0, 24.0, 19.0, "KeyF7" ],
+  [ 594.0, 125.0, 24.0, 19.0, "KeyF8" ],
+  [ 620.0, 125.0, 24.0, 19.0, "KeyF9" ],
+  [ 646.0, 125.0, 24.0, 19.0, "KeyF10" ],
+  [ 516.0, 125.0, 24.0, 19.0, "KeyF5" ],
+  [ 542.0, 125.0, 24.0, 19.0, "KeyF6" ],
+  [ 568.0, 125.0, 24.0, 19.0, "KeyF7" ],
+  [ 594.0, 125.0, 24.0, 19.0, "KeyF8" ],
+
+  [ 620.0, 125.0, 24.0, 19.0, "KeyF9" ], // byte70 [page2, row2]
+  [ 646.0, 125.0, 24.0, 19.0, "KeyF10" ],
+  [ 520.0, 147.0, 25.0, 24.0, "Key5" ],
+  [ 547.0, 147.0, 25.0, 24.0, "Key6" ],
+  [ 574.0, 147.0, 25.0, 24.0, "Key7" ],
+  [ 601.0, 147.0, 25.0, 24.0, "Key8" ],
+  [ 628.0, 147.0, 25.0, 24.0, "Key9" ],
+  [ 655.0, 147.0, 25.0, 24.0, "Key0" ],
+  [ 533.0, 174.0, 25.0, 24.0, "KeyT" ],
+  [ 560.0, 174.0, 25.0, 24.0, "KeyY" ],
+
+  [ 587.0, 174.0, 25.0, 24.0, "KeyU" ], // byte80 [page2, row3]
+  [ 614.0, 174.0, 25.0, 24.0, "KeyI" ],
+  [ 641.0, 174.0, 25.0, 24.0, "KeyO" ],
+  [ 668.0, 174.0, 25.0, 24.0, "KeyP" ],
+  [ 513.0, 201.0, 25.0, 24.0, "KeyF" ],
+  [ 540.0, 201.0, 25.0, 24.0, "KeyG" ],
+  [ 567.0, 201.0, 25.0, 24.0, "KeyH" ],
+  [ 594.0, 201.0, 25.0, 24.0, "KeyJ" ],
+  [ 621.0, 201.0, 25.0, 24.0, "KeyK" ],
+  [ 648.0, 201.0, 25.0, 24.0, "KeyL" ],
+
+  [ 526.0, 228.0, 25.0, 24.0, "KeyV" ], // byte90 [page2, row4]
+  [ 553.0, 228.0, 25.0, 24.0, "KeyB" ],
+  [ 580.0, 228.0, 25.0, 24.0, "KeyN" ],
+  [ 607.0, 228.0, 25.0, 24.0, "KeyM" ],
+  [ 634.0, 228.0, 25.0, 24.0, "KeyComma" ],
+  [ 661.0, 228.0, 25.0, 24.0, "KeyDot" ],
+  [ 493.0, 255.0, 172.0, 29.0, "KeySpace" ],
+  [ 493.0, 255.0, 172.0, 29.0, "KeySpace" ],
+  [ 493.0, 255.0, 172.0, 29.0, "KeySpace" ],
+  [ 493.0, 255.0, 172.0, 29.0, "KeySpace" ],
+
+  [ 493.0, 255.0, 172.0, 29.0, "KeySpace" ], // byte100 [page2, row5]
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ],
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 667.0, 255.0, 25.0, 24.0, "KeyAltR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], // "Note" key
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], // byte110 [page2, row6] //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 694.0, 255.0, 25.0, 24.0, "KeyMouseR" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 672.0, 125.0, 24.0, 19.0, "KeyF11" ], // byte120 [page3, row1]
+  [ 698.0, 125.0, 24.0, 19.0, "KeyF12" ],
+  [ 724.0, 125.0, 24.0, 19.0, "KeyPower" ],
+  [ 750.0, 125.0, 24.0, 19.0, "KeyDel" ],
+  [ 782.0, 125.0, 24.0, 19.0, "KeyOmen" ],
+  [ 808.0, 125.0, 24.0, 19.0, "KeyNumPad" ],
+  [ 672.0, 125.0, 24.0, 19.0, "KeyF11" ],
+  [ 698.0, 125.0, 24.0, 19.0, "KeyF12" ],
+  [ 724.0, 125.0, 24.0, 19.0, "KeyPower" ],
+  [ 750.0, 125.0, 24.0, 19.0, "KeyDel" ],
+
+  [ 782.0, 125.0, 24.0, 19.0, "KeyOmen" ], // byte130 [page3, row2]
+  [ 808.0, 125.0, 24.0, 19.0, "KeyNumPad" ],
+  [ 682.0, 147.0, 25.0, 24.0, "KeyHyphen" ],
+  [ 709.0, 147.0, 25.0, 24.0, "KeyEqual" ],
+  [ 736.0, 147.0, 38.0, 24.0, "KeyBack" ],
+  [ 736.0, 147.0, 38.0, 24.0, "KeyBack" ],
+  [ 736.0, 147.0, 38.0, 24.0, "KeyBack" ],
+  [ 834.0, 125.0, 24.0, 19.0, "KeyPrtSC" ],
+  [ 695.0, 174.0, 25.0, 24.0, "KeyBracketsL" ],
+  [ 722.0, 174.0, 25.0, 24.0, "KeyBracketsR" ],
+
+  [ 749.0, 174.0, 25.0, 24.0, "KeyBackslash" ], // byte140 [page3, row3]
+  [ 749.0, 174.0, 25.0, 24.0, "KeyBackslash" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 749.0, 174.0, 25.0, 24.0, "KeyBackslash" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 834.0, 125.0, 24.0, 19.0, "KeyPrtSC" ],
+  [ 675.0, 201.0, 25.0, 24.0, "KeyColon" ],
+  [ 702.0, 201.0, 25.0, 24.0, "KeyQuote" ],
+  [ 729.0, 201.0, 44.0, 24.0, "KeyEnter" ],
+  [ 729.0, 201.0, 44.0, 24.0, "KeyEnter" ],
+  [ 729.0, 201.0, 44.0, 24.0, "KeyEnter" ],
+  [ 729.0, 201.0, 44.0, 24.0, "KeyEnter" ], //some of the bytes are empty but fill it up here for easy control to UI
+
+  [ 782.0, 147.0, 24.0, 24.0, "KeyIns" ], // byte150 [page3, row4]
+  [ 808.0, 147.0, 24.0, 24.0, "KeyHome" ],
+  [ 834.0, 147.0, 24.0, 24.0, "KeyPageUp" ],
+  [ 782.0, 174.0, 24.0, 24.0, "KeyPause" ],
+  [ 808.0, 174.0, 24.0, 24.0, "KeyEnd" ],
+  [ 834.0, 174.0, 24.0, 24.0, "KeyPageDn" ],
+  [ 688.0, 228.0, 25.0, 24.0, "KeySlash" ],
+  [ 715.0, 228.0, 58.0, 24.0, "KeyShiftR" ],
+  [ 715.0, 228.0, 58.0, 24.0, "KeyShiftR" ],
+  [ 715.0, 228.0, 58.0, 24.0, "KeyShiftR" ],
+
+  [ 807.0, 228.0, 24.0, 24.0, "KeyArrUP" ], // byte160 [page3, row4]
+  [ 807.0, 228.0, 24.0, 24.0, "KeyArrUP" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 807.0, 228.0, 24.0, 24.0, "KeyArrUP" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 721.0, 255.0, 25.0, 24.0, "KeyFNR" ],
+  [ 748.0, 255.0, 25.0, 24.0, "KeyCtrlR" ],
+  [ 781.0, 255.0, 24.0, 24.0, "KeyArrLeft" ],
+  [ 807.0, 255.0, 24.0, 24.0, "KeyArrDown" ],
+  [ 833.0, 255.0, 24.0, 24.0, "KeyArrRight" ]
+]

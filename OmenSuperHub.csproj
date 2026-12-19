@@ -155,6 +155,14 @@
       <Private>True</Private>
       <Private>True</Private>
     </Reference>
+    <Reference Include="NAudio.Core">
+      <HintPath>packages\NAudio.Core.2.2.1\lib\netstandard2.0\NAudio.Core.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="NAudio.Wasapi">
+      <HintPath>packages\NAudio.Wasapi.2.2.1\lib\netstandard2.0\NAudio.Wasapi.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <HintPath>packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
     </Reference>
@@ -304,6 +312,21 @@
   <ItemGroup>
     <Compile Include="App\Logger.cs" />
     <Compile Include="App\OmenLighting.cs" />
+    <Compile Include="App\Lighting\LightingModels.cs" />
+    <Compile Include="App\Lighting\LightingProtocols.cs" />
+    <Compile Include="App\Lighting\LightingProfileStore.cs" />
+    <Compile Include="App\Lighting\KeyboardLayoutCatalog.cs" />
+    <Compile Include="App\Lighting\NotebookLightingCatalog.cs" />
+    <Compile Include="App\Lighting\SerialLightingQueue.cs" />
+    <Compile Include="App\Lighting\PerKeyHardware.cs" />
+    <Compile Include="App\Lighting\PerKeyLightingAdapter.cs" />
+    <Compile Include="App\Lighting\ZoneLighting.cs" />
+    <Compile Include="App\Lighting\WasapiAudioLightingRunner.cs" />
+    <Compile Include="App\Lighting\NotebookLightingRuntime.cs" />
+    <Compile Include="App\Lighting\PerKeyLightingEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="App\Lighting\LightingVisibility.cs" />
     <Compile Include="FloatingForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -375,6 +398,19 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="App\Lighting\Layouts\BrunobearKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.BrunobearKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\CybugKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.CybugKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\DojoKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.DojoKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\DojoKBKeysGlobalData26C1.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.DojoKBKeysGlobalData26C1.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\DojoKBKeysJPData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.DojoKBKeysJPData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\DojoKBKeysJPData26C1.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.DojoKBKeysJPData26C1.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\HendricksKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.HendricksKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\ModenaKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.ModenaKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\ModenaKBKeysUKData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.ModenaKBKeysUKData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\QuakerKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.QuakerKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\RalphKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.RalphKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\StarmadeKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.StarmadeKBKeysGlobalData.json" />
+    <EmbeddedResource Include="App\Lighting\Layouts\VocoKBKeysGlobalData.json" LogicalName="OmenSuperHub.App.Lighting.Layouts.VocoKBKeysGlobalData.json" />
     <EmbeddedResource Include="Resources\nvpcf_cat.CAT" />
     <EmbeddedResource Include="Resources\nvpcf_sys.sys" />
     <None Include="Resources\smallfan.ico" />

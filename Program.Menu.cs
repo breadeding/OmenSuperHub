@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -17,6 +17,7 @@ using static HP.Omen.Core.Model.Device.Models.GraphicsSwitcherHelper;
 using static OmenSuperHub.GpuAppManager;
 using static OmenSuperHub.OmenHardware;
 using static OmenSuperHub.OmenLighting;
+using OmenSuperHub.App.Lighting;
 
 namespace OmenSuperHub {
   static partial class Program {
@@ -949,32 +950,76 @@ namespace OmenSuperHub {
 
       // ---- 灯光控制 ----
       if (kbType >= 0) {
-        byte brightness = GetZoneBrightness();
-        var colors = GetZoneStaticColor();
+        NotebookLightingRuntime lightingRuntime = NotebookLightingRuntime.Current;
+        bool lightingRuntimeReady = lightingRuntime.Initialize(deviceType.ToString(), systemSSID, cycleNumber.ToString(),
+          true, supportLightbar, kbType == NbKeyboardLightingType.RgbPerKey, (int)kbType);
+        if (lightingRuntimeReady && kbType == NbKeyboardLightingType.RgbPerKey && !lightingRuntime.IsPerKeySupported)
+          Task.Run(() => lightingRuntime.InitializeDynamicPerKeyAsync());
+        if (lightingRuntimeReady) {
+          Task.Run(async () => {
+            if (lightingRuntime.IsPerKeySupported && lightingRuntime.Device.SupportsKeyboardLanguage) {
+              LightingResult languageResult = await lightingRuntime.InitializeKeyboardLanguageAsync();
+              if (!languageResult.Success && !languageResult.Cancelled)
+                Logger.Info("[WARN] 键盘语言布局初始化：" + languageResult.Message);
+            }
+            return await lightingRuntime.RestoreOnStartupAsync();
+          }).ContinueWith(t => {
+            LightingResult result = t.Status == TaskStatus.RanToCompletion ? t.Result : LightingResult.Fail("启动恢复异常。");
+            if (!result.Success && !result.Cancelled)
+              Logger.Info("[WARN] 笔记本灯效启动恢复：" + result.Message);
+          });
+        }
+        byte brightness = lightingRuntimeReady ? (byte)Math.Min(255, lightingRuntime.GetZoneBrightness(ZoneLightingTarget.Keyboard)) : (byte)0;
+        RgbColor[] colors = lightingRuntimeReady ? lightingRuntime.GetZoneColors(ZoneLightingTarget.Keyboard).ToArray() : null;
         ToolStripMenuItem lightingControlMenu = new ToolStripMenuItem(Strings.LightingControl);
-        if (supportDojo)
-          kbControlInterface = LightingControlInterface.Dojo;
+        ToolStripMenuItem brightnessItem = null;
+        if (lightingRuntimeReady) {
+          lightingControlMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.LightingRestoreHint) { Enabled = false });
+          ToolStripMenuItem lightingUnsetItem = new ToolStripMenuItem(Strings.LightingUnset) {
+            Checked = lightingRuntime.IsLightingUnset,
+            ToolTipText = Strings.LightingUnsetTip
+          };
+          lightingUnsetItem.Click += async (sender, args) => {
+            await RunLightingCommandAsync(() => Task.FromResult(
+              lightingRuntime.SetLightingUnset(!lightingRuntime.IsLightingUnset)));
+          };
+          lightingRuntime.LightingUnsetChanged += (sender, args) => {
+            Action update = () => lightingUnsetItem.Checked = lightingRuntime.IsLightingUnset;
+            if (menu.IsDisposed) return;
+            if (menu.InvokeRequired) menu.BeginInvoke(update);
+            else update();
+          };
+          lightingControlMenu.DropDownItems.Add(lightingUnsetItem);
+          lightingControlMenu.DropDownItems.Add(new ToolStripSeparator());
+        }
 
         // ---------- 四分区/单分区键盘 ----------
-        if (kbType > 0) {
-          ToolStripMenuItem kbMenu = new ToolStripMenuItem(Strings.LightingFourZoneKeyboard);
-          kbMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.LightingBrightnessRangeTip) { Enabled = false });
+        if (lightingRuntimeReady && lightingRuntime.KeyboardZoneCount > 0) {
+          string zoneTitle = lightingRuntime.KeyboardZoneCount == 1 ? "单区背光" : Strings.LightingFourZoneKeyboard;
+          ToolStripMenuItem kbMenu = new ToolStripMenuItem(zoneTitle);
           kbMenu.DropDownItems.Add(new ToolStripSeparator());
           AddLightingUI(kbMenu, LightingDevice.Keyboard, true);
           lightingControlMenu.DropDownItems.Add(kbMenu);
-        } else {
-          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOn, "lightSwitch", (s1, e1) => {
-            SetZoneBrightness(LightingDevice.Keyboard, 228);
+        } else if (lightingRuntimeReady && lightingRuntime.KeyboardKind == NotebookKeyboardKind.Normal) {
+          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOn, "lightSwitch", async (s1, e1) => {
+            bool success = await RunLightingCommandAsync(() => lightingRuntime.SetZoneBrightnessAsync(ZoneLightingTarget.Keyboard, 228));
+            if (success) {
+              brightness = 228;
+              if (brightnessItem != null) brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(228);
+            }
           }, brightness == 228));
-          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOff, "lightSwitch", (s1, e1) => {
-            SetZoneBrightness(LightingDevice.Keyboard, 100);
+          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOff, "lightSwitch", async (s1, e1) => {
+            bool success = await RunLightingCommandAsync(() => lightingRuntime.SetZoneBrightnessAsync(ZoneLightingTarget.Keyboard, 100));
+            if (success) {
+              brightness = 100;
+              if (brightnessItem != null) brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(100);
+            }
           }, brightness == 100));
         }
 
         // ---------- 灯条 ----------
         if (supportLightbar) {
           ToolStripMenuItem lbMenu = new ToolStripMenuItem(Strings.LightingLightBar);
-          lbMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.LightingBrightnessRangeTip) { Enabled = false });
           lbMenu.DropDownItems.Add(new ToolStripSeparator());
           AddLightingUI(lbMenu, LightingDevice.LightBar, false);
           lightingControlMenu.DropDownItems.Add(lbMenu);
@@ -990,12 +1035,14 @@ namespace OmenSuperHub {
         // ---------- 状态显示 ----------
         lightingControlMenu.DropDownItems.Add(new ToolStripSeparator());
 
-        var brightnessItem = new ToolStripMenuItem($"{Strings.LightingBrightnessStatus}: {brightness}%") { Enabled = false };
+        brightnessItem = new ToolStripMenuItem(kbType == NbKeyboardLightingType.Normal
+          ? NotebookLightingRuntime.FormatNormalBacklightStatus(-1)
+          : $"{Strings.LightingBrightnessStatus}: {brightness}%") { Enabled = false };
         lightingControlMenu.DropDownItems.Add(brightnessItem);
 
         ToolStripMenuItem animationItem = null;
         if (supportAni) {
-          int currentAnimation = GetCurrentAnimationEffect();
+          int currentAnimation = lightingRuntimeReady ? lightingRuntime.GetZoneAnimation(ZoneLightingTarget.Keyboard).Effect : -1;
           animationItem = new ToolStripMenuItem($"{Strings.LightingAnimationStatus}: {(currentAnimation != -1 ? "ID " + currentAnimation : Strings.LightingAnimationNone)}") { Enabled = false };
           lightingControlMenu.DropDownItems.Add(animationItem);
         }
@@ -1021,28 +1068,42 @@ namespace OmenSuperHub {
           }
         }
 
-        // 每次打开菜单时刷新状态
-        lightingControlMenu.DropDownOpening += (s, e) => {
-          byte b = GetZoneBrightness();
-          var c = GetZoneStaticColor();
 
-          brightnessItem.Text = $"{Strings.LightingBrightnessStatus}: {b}%";
+        // 每次打开菜单时通过统一队列异步刷新状态，避免 WMI 阻塞 UI。
+        bool lightingStatusRefreshRunning = false;
+        lightingControlMenu.DropDownOpening += async (s, e) => {
+          if (!lightingRuntimeReady || lightingStatusRefreshRunning) return;
+          lightingStatusRefreshRunning = true;
+          try {
+            ZoneLightingState state = await lightingRuntime.RefreshZoneKeyboardStateAsync();
+            if (state == null) {
+              if (kbType == NbKeyboardLightingType.Normal)
+                brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(-1);
+              return;
+            }
+            byte b = state.Brightness >= 0 ? (byte)Math.Min(255, state.Brightness) : brightness;
+            var c = state.ZoneColors != null && state.ZoneColors.Count == 4 ? state.ZoneColors.ToArray() : colors;
+            brightnessItem.Text = kbType == NbKeyboardLightingType.Normal
+              ? NotebookLightingRuntime.FormatNormalBacklightStatus(state.Brightness)
+              : $"{Strings.LightingBrightnessStatus}: {b}%";
 
-          if (kbType == 0) {
-            UpdateCheckedState("lightSwitch", GetZoneBrightness() == 228 ? Strings.LightingOn : Strings.LightingOff);
-          }
+            if (kbType == 0)
+              UpdateCheckedState("lightSwitch", b == 228 ? Strings.LightingOn : Strings.LightingOff);
 
-          if (animationItem != null) {
-            int anim = GetCurrentAnimationEffect();
-            animationItem.Text = $"{Strings.LightingAnimationStatus}: {(anim != -1 ? "ID " + anim : Strings.LightingAnimationNone)}";
-          }
+            if (animationItem != null) {
+              int anim = state.AnimationEffect;
+              animationItem.Text = $"{Strings.LightingAnimationStatus}: {(anim != -1 ? "ID " + anim : Strings.LightingAnimationNone)}";
+            }
 
-          if (c != null && c.Length == 4) {
-            if (zone1Item != null) zone1Item.Text = $"{Strings.LightingZoneTag}1: RGB({c[0].R},{c[0].G},{c[0].B})";
-            if (zone2Item != null) zone2Item.Text = $"{Strings.LightingZoneTag}2: RGB({c[1].R},{c[1].G},{c[1].B})";
-            if (zone3Item != null) zone3Item.Text = $"{Strings.LightingZoneTag}3: RGB({c[2].R},{c[2].G},{c[2].B})";
-            if (zone4Item != null) zone4Item.Text = $"{Strings.LightingZoneTag}4: RGB({c[3].R},{c[3].G},{c[3].B})";
-            if (singleZoneItem != null) singleZoneItem.Text = $"{Strings.LightingSingleZoneColor}: RGB({c[0].R},{c[0].G},{c[0].B})";
+            if (c != null && c.Length == 4) {
+              if (zone1Item != null) zone1Item.Text = $"{Strings.LightingZoneTag}1: RGB({c[0].R},{c[0].G},{c[0].B})";
+              if (zone2Item != null) zone2Item.Text = $"{Strings.LightingZoneTag}2: RGB({c[1].R},{c[1].G},{c[1].B})";
+              if (zone3Item != null) zone3Item.Text = $"{Strings.LightingZoneTag}3: RGB({c[2].R},{c[2].G},{c[2].B})";
+              if (zone4Item != null) zone4Item.Text = $"{Strings.LightingZoneTag}4: RGB({c[3].R},{c[3].G},{c[3].B})";
+              if (singleZoneItem != null) singleZoneItem.Text = $"{Strings.LightingSingleZoneColor}: RGB({c[0].R},{c[0].G},{c[0].B})";
+            }
+          } finally {
+            lightingStatusRefreshRunning = false;
           }
         };
 
@@ -1774,236 +1835,156 @@ namespace OmenSuperHub {
     }
 
     static void AddLightingUI(ToolStripMenuItem parentMenu, LightingDevice device, bool isKeyboard) {
-      // 当前设备使用的协议（从模块级变量读取）
-      LightingControlInterface iface = isKeyboard ? kbControlInterface : lbControlInterface;
-
-      // ── 协议选择 ───────────────────────────────────────────────────
-      ToolStripMenuItem protocolMenu = new ToolStripMenuItem(Strings.LightingWmiProtocol);
-      protocolMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.LightingWmiTip) { Enabled = false });
-      var protocols = new (string label, LightingControlInterface val)[] {
-        (Strings.LightingProtocolBasic, LightingControlInterface.BasicFourZone),
-        (Strings.LightingProtocolDojo, LightingControlInterface.Dojo),
-      };
-      foreach (var proto in protocols) {
-        var localProto = proto;
-        var protoItem = new ToolStripMenuItem(localProto.label) {
-          Checked = (iface == localProto.val)
-        };
-        protoItem.Click += (sender, args) => {
-          if (isKeyboard) kbControlInterface = localProto.val;
-          else lbControlInterface = localProto.val;
-          SaveConfig("ZoneInterface");
-          foreach (ToolStripMenuItem mi in protocolMenu.DropDownItems.OfType<ToolStripMenuItem>())
-            mi.Checked = (mi == protoItem);
-        };
-        protocolMenu.DropDownItems.Add(protoItem);
+      NotebookLightingRuntime runtime = NotebookLightingRuntime.Current;
+      ZoneLightingTarget target = isKeyboard ? ZoneLightingTarget.Keyboard : ZoneLightingTarget.LightBar;
+      if (!runtime.IsSupported) {
+        parentMenu.DropDownItems.Add(new ToolStripMenuItem(runtime.UnavailableReason) { Enabled = false });
+        return;
       }
-      parentMenu.DropDownItems.Add(protocolMenu);
-      parentMenu.DropDownItems.Add(new ToolStripSeparator());
 
-      // ── 亮度 ────────────────────────────────────────────────────────
       ToolStripMenuItem brightnessMenu = new ToolStripMenuItem(Strings.LightingBrightness);
-      byte currentBrightness = GetZoneBrightness();
-      for (int b = 0; b <= 100; b += 25) {
-        byte curB = (byte)b;
-        var brightnessItem = new ToolStripMenuItem($"{b}%") {
-          Checked = (curB == currentBrightness)
-        };
-        brightnessItem.Click += (sender, args) => {
-          LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-          SetZoneBrightness(device, curB, ci);
+      int currentBrightness = runtime.GetZoneBrightness(target);
+      int[] brightnessValues = { 0, 25, 50, 75, 100 };
+      foreach (int value in brightnessValues) {
+        var brightnessItem = new ToolStripMenuItem(value + "%") { Checked = value == currentBrightness };
+        brightnessItem.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => runtime.SetZoneBrightnessAsync(target, value));
+          if (!success) return;
           foreach (ToolStripMenuItem mi in brightnessMenu.DropDownItems.OfType<ToolStripMenuItem>())
-            mi.Checked = (mi == brightnessItem);
+            mi.Checked = mi == brightnessItem;
         };
         brightnessMenu.DropDownItems.Add(brightnessItem);
       }
-      var brightnessItem1 = new ToolStripMenuItem($"{128}%") {
-        Checked = (currentBrightness == 128)
-      };
-      brightnessItem1.Click += (sender, args) => {
-        LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-        SetZoneBrightness(device, 128, ci);
-        foreach (ToolStripMenuItem mi in brightnessMenu.DropDownItems.OfType<ToolStripMenuItem>())
-          mi.Checked = (mi == brightnessItem1);
-      };
-      brightnessMenu.DropDownItems.Add(brightnessItem1);
-      var brightnessItem2 = new ToolStripMenuItem($"{228}%") {
-        Checked = (currentBrightness == 228)
-      };
-      brightnessItem2.Click += (sender, args) => {
-        LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-        SetZoneBrightness(device, 228, ci);
-        foreach (ToolStripMenuItem mi in brightnessMenu.DropDownItems.OfType<ToolStripMenuItem>())
-          mi.Checked = (mi == brightnessItem2);
-      };
-      brightnessMenu.DropDownItems.Add(brightnessItem2);
       parentMenu.DropDownItems.Add(brightnessMenu);
 
-      // ── 静态颜色 ────────────────────────────────────────────────────
       ToolStripMenuItem staticColorMenu = new ToolStripMenuItem(Strings.LightingStaticColor);
       var staticColors = new (string name, byte r, byte g, byte b)[] {
         (Strings.LightingColorRed, 255, 0, 0), (Strings.LightingColorGreen, 0, 255, 0), (Strings.LightingColorBlue, 0, 0, 255),
-        (Strings.LightingColorWhite, 255, 255, 255), (Strings.LightingColorCyan, 0, 255, 255), (Strings.LightingColorMagenta, 255, 0, 255), (Strings.LightingColorYellow, 255, 255, 0)
+        (Strings.LightingColorWhite, 255, 255, 255), (Strings.LightingColorCyan, 0, 255, 255),
+        (Strings.LightingColorMagenta, 255, 0, 255), (Strings.LightingColorYellow, 255, 255, 0)
       };
 
-      string[] zoneColorSel = isKeyboard ? zoneColorSel_Keyboard : zoneColorSel_LightBar;
-      string globalColorSel = isKeyboard ? zoneGlobalColorSel_Keyboard : zoneGlobalColorSel_LightBar;
-
-      // 全局颜色（四区同色）
       ToolStripMenuItem allZonesMenu = new ToolStripMenuItem(Strings.LightingAllZones);
       foreach (var color in staticColors) {
         var localColor = color;
-        var colorItem = new ToolStripMenuItem(localColor.name) {
-          Checked = (globalColorSel == localColor.name)
-        };
-        colorItem.Click += (sender, args) => {
-          LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-          var c = System.Windows.Media.Color.FromRgb(localColor.r, localColor.g, localColor.b);
-          SetZoneStaticColor(device, new List<System.Windows.Media.Color> { c, c, c, c }, GetZoneBrightness(), ci);
-          if (isKeyboard) { zoneGlobalColorSel_Keyboard = localColor.name; for (int z = 0; z < 4; z++) zoneColorSel_Keyboard[z] = localColor.name; } else { zoneGlobalColorSel_LightBar = localColor.name; for (int z = 0; z < 4; z++) zoneColorSel_LightBar[z] = localColor.name; }
-          SaveConfig("ZoneColor");
-          foreach (ToolStripMenuItem mi in allZonesMenu.DropDownItems.OfType<ToolStripMenuItem>())
-            mi.Checked = (mi == colorItem);
+        var colorItem = new ToolStripMenuItem(localColor.name) { Tag = new RgbColor(localColor.r, localColor.g, localColor.b) };
+        colorItem.Click += async (sender, args) => {
+          var rgb = new RgbColor(localColor.r, localColor.g, localColor.b);
+          bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneStaticAsync(target, new[] { rgb, rgb, rgb, rgb }));
+          if (!success) return;
+          foreach (ToolStripMenuItem mi in allZonesMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == colorItem;
         };
         allZonesMenu.DropDownItems.Add(colorItem);
       }
-      ToolStripMenuItem customGlobalColor = new ToolStripMenuItem(Strings.LightingCustom);
-      customGlobalColor.Click += (sender, args) => {
+      ToolStripMenuItem customGlobalColor = new ToolStripMenuItem(Strings.LightingCustom) { Tag = "custom" };
+      customGlobalColor.Click += async (sender, args) => {
         using (ColorDialog cd = new ColorDialog { FullOpen = true }) {
-          if (cd.ShowDialog() == DialogResult.OK) {
-            LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-            var c = System.Windows.Media.Color.FromRgb(cd.Color.R, cd.Color.G, cd.Color.B);
-            SetZoneStaticColor(device, new List<System.Windows.Media.Color> { c, c, c, c }, GetZoneBrightness(), ci);
-            if (isKeyboard) { zoneGlobalColorSel_Keyboard = null; for (int z = 0; z < 4; z++) zoneColorSel_Keyboard[z] = null; } else { zoneGlobalColorSel_LightBar = null; for (int z = 0; z < 4; z++) zoneColorSel_LightBar[z] = null; }
-            SaveConfig("ZoneColor");
-            foreach (ToolStripMenuItem mi in allZonesMenu.DropDownItems.OfType<ToolStripMenuItem>())
-              mi.Checked = false;
-          }
+          if (cd.ShowDialog() != DialogResult.OK) return;
+          var rgb = new RgbColor(cd.Color.R, cd.Color.G, cd.Color.B);
+          bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneStaticAsync(target, new[] { rgb, rgb, rgb, rgb }));
+          if (!success) return;
+          foreach (ToolStripMenuItem mi in allZonesMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = false;
         }
       };
       allZonesMenu.DropDownItems.Add(new ToolStripSeparator());
       allZonesMenu.DropDownItems.Add(customGlobalColor);
       staticColorMenu.DropDownItems.Add(allZonesMenu);
 
-      // 各分区单独颜色
-      for (int i = 0; i < 4; i++) {
+      int displayedZoneCount = isKeyboard ? runtime.KeyboardZoneCount : 4;
+      for (int i = 0; i < displayedZoneCount; i++) {
         int zoneIndex = i;
         ToolStripMenuItem zoneMenu = new ToolStripMenuItem($"{Strings.LightingZone} {zoneIndex + 1}");
         foreach (var color in staticColors) {
           var localColor = color;
-          var zoneColorItem = new ToolStripMenuItem(localColor.name) {
-            Checked = (zoneColorSel[zoneIndex] == localColor.name)
-          };
-          zoneColorItem.Click += (sender, args) => {
-            LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-            var currentColors = GetZoneStaticColor()?.ToList();
-            if (currentColors == null || currentColors.Count != 4)
-              currentColors = Enumerable.Repeat(System.Windows.Media.Color.FromRgb(0, 0, 0), 4).ToList();
-            currentColors[zoneIndex] = System.Windows.Media.Color.FromRgb(localColor.r, localColor.g, localColor.b);
-            SetZoneStaticColor(device, currentColors, GetZoneBrightness(), ci);
-            if (isKeyboard) { zoneColorSel_Keyboard[zoneIndex] = localColor.name; zoneGlobalColorSel_Keyboard = null; } else { zoneColorSel_LightBar[zoneIndex] = localColor.name; zoneGlobalColorSel_LightBar = null; }
-            SaveConfig("ZoneColor");
-            foreach (ToolStripMenuItem mi in zoneMenu.DropDownItems.OfType<ToolStripMenuItem>())
-              mi.Checked = (mi == zoneColorItem);
+          var zoneColorItem = new ToolStripMenuItem(localColor.name) { Tag = new RgbColor(localColor.r, localColor.g, localColor.b) };
+          zoneColorItem.Click += async (sender, args) => {
+            List<RgbColor> currentColors = runtime.GetZoneColors(target);
+            currentColors[zoneIndex] = new RgbColor(localColor.r, localColor.g, localColor.b);
+            bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneStaticAsync(target, currentColors));
+            if (!success) return;
+            foreach (ToolStripMenuItem mi in zoneMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == zoneColorItem;
           };
           zoneMenu.DropDownItems.Add(zoneColorItem);
         }
-        ToolStripMenuItem customZoneColor = new ToolStripMenuItem(Strings.LightingCustom);
-        customZoneColor.Click += (sender, args) => {
+        ToolStripMenuItem customZoneColor = new ToolStripMenuItem(Strings.LightingCustom) { Tag = "custom" };
+        customZoneColor.Click += async (sender, args) => {
           using (ColorDialog cd = new ColorDialog { FullOpen = true }) {
-            if (cd.ShowDialog() == DialogResult.OK) {
-              LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-              var currentColors = GetZoneStaticColor()?.ToList();
-              if (currentColors == null || currentColors.Count != 4)
-                currentColors = Enumerable.Repeat(System.Windows.Media.Color.FromRgb(0, 0, 0), 4).ToList();
-              currentColors[zoneIndex] = System.Windows.Media.Color.FromRgb(cd.Color.R, cd.Color.G, cd.Color.B);
-              SetZoneStaticColor(device, currentColors, GetZoneBrightness(), ci);
-              if (isKeyboard) { zoneColorSel_Keyboard[zoneIndex] = null; zoneGlobalColorSel_Keyboard = null; } else { zoneColorSel_LightBar[zoneIndex] = null; zoneGlobalColorSel_LightBar = null; }
-              SaveConfig("ZoneColor");
-              foreach (ToolStripMenuItem mi in zoneMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = false;
-            }
+            if (cd.ShowDialog() != DialogResult.OK) return;
+            List<RgbColor> currentColors = runtime.GetZoneColors(target);
+            currentColors[zoneIndex] = new RgbColor(cd.Color.R, cd.Color.G, cd.Color.B);
+            bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneStaticAsync(target, currentColors));
+            if (!success) return;
+            foreach (ToolStripMenuItem mi in zoneMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = false;
           }
         };
         zoneMenu.DropDownItems.Add(new ToolStripSeparator());
         zoneMenu.DropDownItems.Add(customZoneColor);
         staticColorMenu.DropDownItems.Add(zoneMenu);
       }
+      staticColorMenu.DropDownOpening += (sender, args) => UpdateZoneColorCheckedStates(staticColorMenu, runtime, target);
+      UpdateZoneColorCheckedStates(staticColorMenu, runtime, target);
       parentMenu.DropDownItems.Add(staticColorMenu);
 
-      // ── 动画效果 ─────────────────────────────────────────────────────
       if (supportAni) {
         ToolStripMenuItem animMenu = new ToolStripMenuItem(Strings.LightingAnimation);
-        // 在菜单打开时判断协议，决定展示完整版还是简化版
-        // 注意：iface 在 DropDownOpening 时已捕获，但协议可能被用户在同次打开中切换，
-        // 所以动画菜单的内容在此次 AddLightingUI 调用时固定。协议切换后需重新打开菜单。
-        bool isDojo = iface == LightingControlInterface.Dojo;
-
-        // ── 效果 ──────────────────────────────────────────────────────
+        ZoneLightingProtocol zoneProtocol = runtime.GetZoneProtocol(target);
+        bool isDojo = zoneProtocol == ZoneLightingProtocol.Dojo || zoneProtocol == ZoneLightingProtocol.DojoMcu;
+        bool isDojoMcu = zoneProtocol == ZoneLightingProtocol.DojoMcu;
         ToolStripMenuItem effectMenu = new ToolStripMenuItem(Strings.LightingEffect);
-        // Dojo 支持全部效果；其余协议只支持颜色循环(id=2)和呼吸(id=4)
-        var anims = isDojo
-        ? new (string name, byte id)[] {
-            (Strings.LightingAnimColorCycle, 2), (Strings.LightingAnimStarlight, 3), (Strings.LightingAnimBreathing, 4), (Strings.LightingAnimWave, 6),
-            (Strings.LightingAnimRaindrop, 7), (Strings.LightingAnimAudioPulse, 8), (Strings.LightingAnimConfetti, 9), (Strings.LightingAnimSun, 10), (Strings.LightingAnimSwipe, 11)
-          }
-        : new (string name, byte id)[] {
-            (Strings.LightingAnimColorCycle, 2), (Strings.LightingAnimBreathing, 4)
-          };
+        var anims = isDojoMcu
+          ? new (string name, byte id)[] {
+              (Strings.LightingAnimColorCycle, 4), (Strings.LightingAnimStarlight, 7), (Strings.LightingAnimBreathing, 2),
+              (Strings.LightingAnimWave, 10), (Strings.LightingAnimRaindrop, 12), (Strings.LightingAnimAudioPulse, 14),
+              (Strings.LightingAnimConfetti, 15), (Strings.LightingAnimSun, 16), (Strings.LightingAnimSwipe, 17)
+            }
+          : isDojo
+            ? new (string name, byte id)[] {
+                (Strings.LightingAnimColorCycle, 2), (Strings.LightingAnimStarlight, 3), (Strings.LightingAnimBreathing, 4), (Strings.LightingAnimWave, 6),
+                (Strings.LightingAnimRaindrop, 7), (Strings.LightingAnimAudioPulse, 8), (Strings.LightingAnimConfetti, 9), (Strings.LightingAnimSun, 10), (Strings.LightingAnimSwipe, 11)
+              }
+            : new (string name, byte id)[] { (Strings.LightingAnimColorCycle, 2), (Strings.LightingAnimBreathing, 4) };
         foreach (var anim in anims) {
           var localAnim = anim;
-          var animItem = new ToolStripMenuItem(localAnim.name) {
-            Checked = (localAnim.id == currentAnimEffect)
-          };
-          animItem.Click += (sender, args) => {
-            currentAnimEffect = localAnim.id;
-            LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-            SetZoneAnimation(device, currentAnimEffect, currentAnimSpeed, currentAnimDirection, currentAnimTheme,
-                currentAnimTheme == 4 ? GetZoneStaticColor()?.ToList() : null, GetZoneBrightness(), ci);
-            foreach (ToolStripMenuItem mi in effectMenu.DropDownItems.OfType<ToolStripMenuItem>())
-              mi.Checked = (mi == animItem);
+          var animItem = new ToolStripMenuItem(localAnim.name) { Checked = runtime.GetZoneAnimation(target).Effect == localAnim.id };
+          animItem.Click += async (sender, args) => {
+            LightingEffectProfile effect = runtime.GetZoneAnimation(target);
+            effect.Effect = localAnim.id;
+            bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneAnimationAsync(target, effect));
+            if (!success) return;
+            foreach (ToolStripMenuItem mi in effectMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == animItem;
           };
           effectMenu.DropDownItems.Add(animItem);
         }
         animMenu.DropDownItems.Add(effectMenu);
 
-        // ── 速度 ──────────────────────────────────────────────────────
-        // Dojo：0/1/2 直接传给硬件；非 Dojo：转换为间隔 10/5/2（在 SetZoneAnimation 内完成）
         ToolStripMenuItem speedMenu = new ToolStripMenuItem(Strings.LightingSpeed);
         var speeds = new (string name, byte val)[] { (Strings.LightingSpeedSlow, 0), (Strings.LightingSpeedMedium, 1), (Strings.LightingSpeedFast, 2) };
         foreach (var sp in speeds) {
           var localSp = sp;
-          var speedItem = new ToolStripMenuItem(localSp.name) {
-            Checked = (localSp.val == currentAnimSpeed)
-          };
-          speedItem.Click += (sender, args) => {
-            currentAnimSpeed = localSp.val;
-            LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-            SetZoneAnimation(device, currentAnimEffect, currentAnimSpeed, currentAnimDirection, currentAnimTheme,
-                currentAnimTheme == 4 ? GetZoneStaticColor()?.ToList() : null, GetZoneBrightness(), ci);
-            foreach (ToolStripMenuItem mi in speedMenu.DropDownItems.OfType<ToolStripMenuItem>())
-              mi.Checked = (mi == speedItem);
+          var speedItem = new ToolStripMenuItem(localSp.name) { Checked = runtime.GetZoneAnimation(target).Speed == localSp.val };
+          speedItem.Click += async (sender, args) => {
+            LightingEffectProfile effect = runtime.GetZoneAnimation(target);
+            effect.Speed = localSp.val;
+            bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneAnimationAsync(target, effect));
+            if (!success) return;
+            foreach (ToolStripMenuItem mi in speedMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == speedItem;
           };
           speedMenu.DropDownItems.Add(speedItem);
         }
         animMenu.DropDownItems.Add(speedMenu);
 
-        // ── 方向・主题（仅 Dojo 协议支持） ───────────────────────────
         if (isDojo) {
           ToolStripMenuItem dirMenu = new ToolStripMenuItem(Strings.LightingDirection);
           var dirs = new (string name, byte val)[] { (Strings.LightingDirLeft, 0), (Strings.LightingDirRight, 1) };
           foreach (var d in dirs) {
             var localD = d;
-            var dirItem = new ToolStripMenuItem(localD.name) {
-              Checked = (localD.val == currentAnimDirection)
-            };
-            dirItem.Click += (sender, args) => {
-              currentAnimDirection = localD.val;
-              LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-              SetZoneAnimation(device, currentAnimEffect, currentAnimSpeed, currentAnimDirection, currentAnimTheme,
-                  currentAnimTheme == 4 ? GetZoneStaticColor()?.ToList() : null, GetZoneBrightness(), ci);
-              foreach (ToolStripMenuItem mi in dirMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = (mi == dirItem);
+            var dirItem = new ToolStripMenuItem(localD.name) { Checked = runtime.GetZoneAnimation(target).Direction == localD.val };
+            dirItem.Click += async (sender, args) => {
+              LightingEffectProfile effect = runtime.GetZoneAnimation(target);
+              effect.Direction = localD.val;
+              bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneAnimationAsync(target, effect));
+              if (!success) return;
+              foreach (ToolStripMenuItem mi in dirMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == dirItem;
             };
             dirMenu.DropDownItems.Add(dirItem);
           }
@@ -2011,132 +1992,247 @@ namespace OmenSuperHub {
 
           ToolStripMenuItem themeMenu = new ToolStripMenuItem(Strings.LightingTheme);
           var themes = new (string name, byte val)[] {
-              (Strings.LightingThemeGalaxy, 0), (Strings.LightingThemeVolcano, 1), (Strings.LightingThemeJungle, 2), (Strings.LightingThemeOcean, 3), (Strings.LightingThemeCustom, 4)
+            (Strings.LightingThemeGalaxy, 0), (Strings.LightingThemeVolcano, 1), (Strings.LightingThemeJungle, 2),
+            (Strings.LightingThemeOcean, 3), (Strings.LightingThemeCustom, 4)
           };
-          foreach (var t in themes) {
-            var localT = t;
-            var themeItem = new ToolStripMenuItem(localT.name) {
-              Checked = (localT.val == currentAnimTheme)
-            };
-            themeItem.Click += (sender, args) => {
-              currentAnimTheme = localT.val;
-              LightingControlInterface ci = isKeyboard ? kbControlInterface : lbControlInterface;
-              SetZoneAnimation(device, currentAnimEffect, currentAnimSpeed, currentAnimDirection, currentAnimTheme,
-                  currentAnimTheme == 4 ? GetZoneStaticColor()?.ToList() : null, GetZoneBrightness(), ci);
-              foreach (ToolStripMenuItem mi in themeMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = (mi == themeItem);
+          foreach (var theme in themes) {
+            var localTheme = theme;
+            var themeItem = new ToolStripMenuItem(localTheme.name) { Checked = runtime.GetZoneAnimation(target).Themes == localTheme.val };
+            themeItem.Click += async (sender, args) => {
+              LightingEffectProfile effect = runtime.GetZoneAnimation(target);
+              effect.Themes = localTheme.val;
+              effect.Scheme = localTheme.val;
+              bool success = await RunLightingCommandAsync(() => runtime.ApplyZoneAnimationAsync(target, effect));
+              if (!success) return;
+              foreach (ToolStripMenuItem mi in themeMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == themeItem;
             };
             themeMenu.DropDownItems.Add(themeItem);
           }
           animMenu.DropDownItems.Add(themeMenu);
         }
-
         parentMenu.DropDownItems.Add(animMenu);
       }
     }
 
+    private static void UpdateZoneColorCheckedStates(ToolStripMenuItem staticColorMenu,
+      NotebookLightingRuntime runtime, ZoneLightingTarget target) {
+      List<RgbColor> colors = runtime.GetZoneColors(target);
+      UpdateZoneColorItems((ToolStripMenuItem)staticColorMenu.DropDownItems[0], colors, -1);
+      for (int zoneIndex = 0; zoneIndex < colors.Count && zoneIndex + 1 < staticColorMenu.DropDownItems.Count; zoneIndex++)
+        UpdateZoneColorItems((ToolStripMenuItem)staticColorMenu.DropDownItems[zoneIndex + 1], colors, zoneIndex);
+    }
+
+    private static void UpdateZoneColorItems(ToolStripMenuItem menu, List<RgbColor> colors, int zoneIndex) {
+      bool global = zoneIndex < 0;
+      bool uniform = global && colors.Count > 0 && colors.All(color => color.Equals(colors[0]));
+      bool presetMatched = false;
+      foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>()) {
+        if (!(item.Tag is RgbColor)) continue;
+        RgbColor preset = (RgbColor)item.Tag;
+        item.Checked = global
+          ? uniform && colors.All(color => color.Equals(preset))
+          : colors[zoneIndex].Equals(preset);
+        presetMatched |= item.Checked;
+      }
+      foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
+        if (string.Equals(item.Tag as string, "custom", StringComparison.Ordinal))
+          item.Checked = global ? uniform && !presetMatched : !presetMatched;
+    }
+
+    private static PerKeyLightingEditorForm activePerKeyLightingEditor;
+
     static void AddPerKeyLightingUI(ToolStripMenuItem parentMenu) {
-      // 静态颜色预设
+      NotebookLightingRuntime runtime = NotebookLightingRuntime.Current;
+      if (!runtime.Initialize(deviceType.ToString(), systemSSID, cycleNumber.ToString(), true, supportLightbar, true, (int)kbType)) {
+        parentMenu.DropDownItems.Add(new ToolStripMenuItem(runtime.UnavailableReason) { Enabled = false });
+        return;
+      }
+      if (!runtime.IsPerKeySupported) {
+        if (runtime.Device != null && runtime.Device.IsPerKey) {
+          var initializeItem = new ToolStripMenuItem("初始化 / 重试通用逐键适配");
+          initializeItem.Click += async (sender, args) => {
+            LightingResult initialized = await runtime.InitializeDynamicPerKeyAsync(true);
+            if (!initialized.Success) {
+              Logger.Info("[WARN] " + initialized.Message);
+              initializeItem.Text = initialized.Message;
+              return;
+            }
+            parentMenu.DropDownItems.Clear();
+            AddPerKeyLightingUI(parentMenu);
+          };
+          parentMenu.DropDownItems.Add(initializeItem);
+        } else {
+          parentMenu.DropDownItems.Add(new ToolStripMenuItem(runtime.PerKeyUnavailableReason) { Enabled = false });
+        }
+        return;
+      }
+
+      parentMenu.DropDownItems.Add(new ToolStripMenuItem(
+        $"{runtime.Device.DeviceType} · {runtime.Layout.PacketLength} 槽位 · 配置 V{runtime.Profile.SchemaVersion}") { Enabled = false });
+      var editorItem = new ToolStripMenuItem("Light Studio Lite（逐键编辑）");
+      editorItem.Click += (sender, args) => {
+        if (activePerKeyLightingEditor == null || activePerKeyLightingEditor.IsDisposed) {
+          activePerKeyLightingEditor = new PerKeyLightingEditorForm(runtime);
+          activePerKeyLightingEditor.FormClosed += (s, e) => activePerKeyLightingEditor = null;
+          activePerKeyLightingEditor.Show();
+        } else {
+          activePerKeyLightingEditor.WindowState = FormWindowState.Normal;
+          activePerKeyLightingEditor.BringToFront();
+          activePerKeyLightingEditor.Activate();
+        }
+      };
+      parentMenu.DropDownItems.Add(editorItem);
+      parentMenu.DropDownItems.Add(new ToolStripSeparator());
+
+      ToolStripMenuItem animMenu = null;
       var staticColorMenu = new ToolStripMenuItem(Strings.LightingPerKeyStaticColor);
       var colorPresets = new (string name, byte r, byte g, byte b)[] {
-          (Strings.LightingColorRed, 255, 0, 0), (Strings.LightingColorGreen, 0, 255, 0), (Strings.LightingColorBlue, 0, 0, 255),
-          (Strings.LightingColorWhite, 255, 255, 255), (Strings.LightingColorCyan, 0, 255, 255), (Strings.LightingColorMagenta, 255, 0, 255), (Strings.LightingColorYellow, 255, 255, 0)
+        (Strings.LightingColorRed, 255, 0, 0), (Strings.LightingColorGreen, 0, 255, 0),
+        (Strings.LightingColorBlue, 0, 0, 255), (Strings.LightingColorWhite, 255, 255, 255),
+        (Strings.LightingColorCyan, 0, 255, 255), (Strings.LightingColorMagenta, 255, 0, 255),
+        (Strings.LightingColorYellow, 255, 255, 0)
       };
       foreach (var cp in colorPresets) {
         var localCp = cp;
-        var cpItem = new ToolStripMenuItem(localCp.name) {
-          Checked = (perKeyStaticColorSel == localCp.name)
+        var presetColor = new RgbColor(localCp.r, localCp.g, localCp.b);
+        var item = new ToolStripMenuItem(localCp.name) {
+          Checked = runtime.Profile.Keyboard.Mode == LightingMode.Static &&
+            runtime.Profile.Keyboard.StaticColors.Count > 0 &&
+            runtime.Profile.Keyboard.StaticColors.Values.All(color => color.Equals(presetColor))
         };
-        cpItem.Click += (sender, args) => {
-          int handle = OpenPerKeyKeyboard();
-          if (handle > 0) {
-            try {
-              const int keyCount = 144;
-              var r = new byte[keyCount]; var g = new byte[keyCount]; var b = new byte[keyCount];
-              for (int i = 0; i < keyCount; i++) { r[i] = localCp.r; g[i] = localCp.g; b[i] = localCp.b; }
-              SetPerKeyStaticColor(handle, r, g, b).Wait();
-              StorePerKeyToFlash(handle).Wait();
-              perKeyStaticColorSel = localCp.name;
-              perKeyAnimationSel = null; // 切换到静态颜色，清除动画选中
-              foreach (ToolStripMenuItem mi in staticColorMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = (mi == cpItem);
-            } catch (Exception ex) { Logger.Error(ex.Message); } finally { CloseDeviceAsync(handle).Wait(); }
-          } else
-            MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.KeyboardConnectFail, Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        item.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => runtime.ApplyStaticPresetAsync(new RgbColor(localCp.r, localCp.g, localCp.b)));
+          if (success) {
+            foreach (ToolStripMenuItem mi in staticColorMenu.DropDownItems.OfType<ToolStripMenuItem>())
+              mi.Checked = mi == item;
+            if (animMenu != null)
+              foreach (ToolStripMenuItem mi in animMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = false;
+          }
         };
-        staticColorMenu.DropDownItems.Add(cpItem);
+        staticColorMenu.DropDownItems.Add(item);
       }
       parentMenu.DropDownItems.Add(staticColorMenu);
 
-      // 动画效果
-      var animMenu = new ToolStripMenuItem(Strings.LightingPerKeyAnimation);
-      var anims = new (string name, byte eff)[] {
-          (Strings.LightingAnimColorCycle, 2), (Strings.LightingAnimStarlight, 3), (Strings.LightingAnimBreathing, 4), (Strings.LightingAnimWave, 6),
-          (Strings.LightingAnimRaindrop, 7), (Strings.LightingAnimAudioPulse, 8), (Strings.LightingAnimConfetti, 9), (Strings.LightingAnimSun, 10), (Strings.LightingAnimSwipe, 11)
+      animMenu = new ToolStripMenuItem(Strings.LightingPerKeyAnimation);
+      var anims = new (string name, int effect)[] {
+        (Strings.LightingAnimBreathing, McuLightingEffects.Breathing),
+        ("闪烁", McuLightingEffects.Blinking),
+        (Strings.LightingAnimColorCycle, McuLightingEffects.ColorCycle),
+        ("静态随机", McuLightingEffects.StaticShuffle),
+        (Strings.LightingAnimStarlight, McuLightingEffects.Starlight),
+        ("残影", McuLightingEffects.Ghosting),
+        ("涟漪", McuLightingEffects.Ripple),
+        (Strings.LightingAnimWave, McuLightingEffects.Wave),
+        ("流光", McuLightingEffects.LineStreak),
+        (Strings.LightingAnimRaindrop, McuLightingEffects.Raindrop),
+        ("OMEN X", McuLightingEffects.OmenX),
+        ("五彩纸屑", McuLightingEffects.Confetti),
+        (Strings.LightingAnimSun, McuLightingEffects.Sun),
+        (Strings.LightingAnimSwipe, McuLightingEffects.Swipe)
       };
-      foreach (var a in anims) {
-        var localA = a;
-        var animItem = new ToolStripMenuItem(localA.name) {
-          Checked = (perKeyAnimationSel == localA.name)
+      IReadOnlyList<int> supportedAnimations = McuLightingEffects.GetPerKeyAnimationEffects(runtime.Device.DeviceType);
+      var animationsByEffect = anims.ToDictionary(animation => animation.effect);
+      foreach (int supportedEffect in supportedAnimations) {
+        var local = animationsByEffect[supportedEffect];
+        var item = new ToolStripMenuItem(local.name) {
+          Checked = runtime.Profile.Keyboard.Mode == LightingMode.Animation && runtime.Profile.Keyboard.Animation.Effect == local.effect
         };
-        animItem.Click += (sender, args) => {
-          int handle = OpenPerKeyKeyboard();
-          if (handle > 0) {
-            try {
-              var setting = new LightingSetting();
-              byte mcuEff;
-              switch (localA.eff) {
-                case 2: mcuEff = 7; break;
-                case 3: mcuEff = 2; break;
-                case 4: mcuEff = 8; break;
-                case 6: mcuEff = 10; break;
-                case 7: mcuEff = 13; break;
-                case 9: mcuEff = 14; break;
-                case 10: mcuEff = 15; break;
-                case 11: mcuEff = 16; break;
-                default: mcuEff = 4; break;
-              }
-              setting.Effect = mcuEff;
-              setting.LedSpeed = 1;
-              setting.Direction = 0;
-              setting.Brightness = 100;
-              setting.ColorNumber = 4;
-              setting.ShowMode = 0;
-              SetPerKeyAnimation(handle, setting).Wait();
-              perKeyAnimationSel = localA.name;
-              perKeyStaticColorSel = null; // 切换到动画，清除静态颜色选中
-              foreach (ToolStripMenuItem mi in animMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = (mi == animItem);
-            } catch (Exception ex) { Logger.Error(ex.Message); } finally { CloseDeviceAsync(handle).Wait(); }
-          } else
-            MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.KeyboardConnectFail, Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        item.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => ApplyModifiedAnimationAsync(runtime, effect => {
+            effect.Effect = local.effect;
+            effect.Scheme = 0;
+            // 官方 Starmade/Modena 在用户应用普通动画后写入 Flash；实时音频不走此入口。
+            effect.SaveToFlash = McuLightingEffects.UsesOfficialDraxProtocol(runtime.Device.DeviceType);
+          }));
+          if (success) {
+            foreach (ToolStripMenuItem mi in animMenu.DropDownItems.OfType<ToolStripMenuItem>())
+              mi.Checked = mi == item;
+            foreach (ToolStripMenuItem mi in staticColorMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = false;
+          }
         };
-        animMenu.DropDownItems.Add(animItem);
+        animMenu.DropDownItems.Add(item);
       }
       parentMenu.DropDownItems.Add(animMenu);
 
-      // 亮度
+      var speedMenu = new ToolStripMenuItem(Strings.LightingSpeed);
+      var speeds = new (string name, int value)[] {
+        (Strings.LightingSpeedSlow, 0), (Strings.LightingSpeedMedium, 1), (Strings.LightingSpeedFast, 2)
+      };
+      foreach (var speed in speeds) {
+        int value = speed.value;
+        var item = new ToolStripMenuItem(speed.name) { Checked = runtime.Profile.Keyboard.Animation.Speed == value };
+        item.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => ApplyModifiedAnimationAsync(runtime, effect => effect.Speed = value));
+          if (success)
+            foreach (ToolStripMenuItem mi in speedMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == item;
+        };
+        speedMenu.DropDownItems.Add(item);
+      }
+      parentMenu.DropDownItems.Add(speedMenu);
+
+      var directionMenu = new ToolStripMenuItem(Strings.LightingDirection);
+      var directions = new (string name, int value)[] {
+        ("向内", 0), ("向外", 1), ("从右到左", 2), ("从左到右", 3),
+        ("向上", 4), ("向下", 5), ("顺时针", 6), ("逆时针", 7)
+      };
+      foreach (var direction in directions) {
+        int value = direction.value;
+        var item = new ToolStripMenuItem(direction.name) { Checked = runtime.Profile.Keyboard.Animation.Direction == value };
+        item.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => ApplyModifiedAnimationAsync(runtime, effect => effect.Direction = value));
+          if (success)
+            foreach (ToolStripMenuItem mi in directionMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == item;
+        };
+        directionMenu.DropDownItems.Add(item);
+      }
+      parentMenu.DropDownItems.Add(directionMenu);
+
       var brightMenu = new ToolStripMenuItem(Strings.LightingPerKeyBrightness);
       for (int b = 0; b <= 100; b += 25) {
-        byte curB = (byte)b;
-        var brightItem = new ToolStripMenuItem($"{b}%") {
-          Checked = (perKeyBrightnessSel == curB)
+        int brightness = b;
+        var item = new ToolStripMenuItem($"{b}%") { Checked = runtime.Profile.Keyboard.Brightness == b };
+        item.Click += async (sender, args) => {
+          bool success = await RunLightingCommandAsync(() => runtime.SetBrightnessAsync(brightness));
+          if (success)
+            foreach (ToolStripMenuItem mi in brightMenu.DropDownItems.OfType<ToolStripMenuItem>()) mi.Checked = mi == item;
         };
-        brightItem.Click += (sender, args) => {
-          int handle = OpenPerKeyKeyboard();
-          if (handle > 0) {
-            try {
-              SetPerKeyBrightness(handle, curB).Wait();
-              perKeyBrightnessSel = curB;
-              foreach (ToolStripMenuItem mi in brightMenu.DropDownItems.OfType<ToolStripMenuItem>())
-                mi.Checked = (mi == brightItem);
-            } catch (Exception ex) { Logger.Error(ex.Message); } finally { CloseDeviceAsync(handle).Wait(); }
-          } else
-            MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), Strings.KeyboardConnectFail, Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        };
-        brightMenu.DropDownItems.Add(brightItem);
+        brightMenu.DropDownItems.Add(item);
       }
       parentMenu.DropDownItems.Add(brightMenu);
+
+      var audioItem = new ToolStripMenuItem("真实音频灯效（WASAPI 200ms）") { Checked = runtime.IsAudioRunning };
+      audioItem.Click += async (sender, args) => {
+        bool success = await RunLightingCommandAsync(() => runtime.IsAudioRunning ? runtime.StopAudioAsync() : runtime.StartAudioAsync());
+        if (success) audioItem.Checked = runtime.IsAudioRunning;
+      };
+      parentMenu.DropDownItems.Add(audioItem);
+
+      var offItem = new ToolStripMenuItem(Strings.LightingOff);
+      offItem.Click += async (sender, args) => await RunLightingCommandAsync(() => runtime.SetOffAsync());
+      parentMenu.DropDownItems.Add(offItem);
+    }
+
+    private static Task<LightingResult> ApplyModifiedAnimationAsync(NotebookLightingRuntime runtime, Action<LightingEffectProfile> update) {
+      LightingEffectProfile effect = runtime.CloneProfile().Keyboard.Animation;
+      update(effect);
+      return runtime.ApplyAnimationAsync(effect);
+    }
+
+    private static async Task<bool> RunLightingCommandAsync(Func<Task<LightingResult>> command) {
+      try {
+        LightingResult result = await command();
+        if (!result.Success && !result.Cancelled) {
+          Logger.Info("[WARN] " + result.Message);
+          MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), result.Message,
+            Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        return result.Success;
+      } catch (Exception ex) {
+        Logger.Error("灯控命令失败：" + ex);
+        MessageBox.Show(Application.OpenForms.OfType<HelpForm>().FirstOrDefault(), ex.Message,
+          Strings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return false;
+      }
     }
 
     private static FanCurveForm activeFanCurveEditor;

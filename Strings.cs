@@ -361,12 +361,6 @@
     // ─────────────────────────────────────────────────────────────────────────
     // 灯光控制 — UI 文本
     // ─────────────────────────────────────────────────────────────────────────
-    public static string LightingWmiProtocol => T("WMI 协议", "WMI 協議", "WMI Protocol");
-    public static string LightingWmiTip => T("💡 仅当灯光控制无效时，可尝试更改此设置。",
-        "💡 僅當燈光控制無效時，可嘗試更改此設定。",
-        "💡 Try changing this if lighting control is not working.");
-    public static string LightingProtocolBasic => T("四分区", "四分割區", "Basic 4-Zone");
-    public static string LightingProtocolDojo => T("Dojo四分区", "Dojo四分割區", "Dojo 4-Zone");
     public static string LightingBrightness => T("亮度", "亮度", "Brightness");
     public static string LightingStaticColor => T("静态颜色", "靜態顏色", "Static Color");
     public static string LightingAllZones => T("全局颜色", "全局顏色", "All Zones");
@@ -411,6 +405,8 @@
     // 灯光控制 — 状态显示
     // ─────────────────────────────────────────────────────────────────────────
     public static string LightingBrightnessStatus => T("亮度", "亮度", "Brightness");
+    public static string LightingBacklightStatus => T("键盘背光", "鍵盤背光", "Keyboard Backlight");
+    public static string LightingStatusUnknown => T("状态未知", "狀態未知", "Unknown");
     public static string LightingAnimationStatus => T("动画效果", "動畫效果", "Animation");
     public static string LightingAnimationNone => T("无", "無", "None");
 
@@ -423,11 +419,18 @@
     // ─────────────────────────────────────────────────────────────────────────
     public static string LightingOn => T("开", "開", "On");
     public static string LightingOff => T("关", "關", "Off");
+    public static string LightingUnset => T("不设置", "不設定", "Do not configure");
+    public static string LightingUnsetTip => T("默认不设置。勾选后，启动和休眠恢复不会应用已保存灯效；设置灯效（关灯除外）会自动取消勾选。",
+        "預設不設定。勾選後，啟動和休眠恢復不會套用已儲存燈效；設定燈效（關燈除外）會自動取消勾選。",
+        "Default: do not configure. When checked, saved lighting is not restored at startup or resume. Applying lighting except Off clears this option.");
+    public static string LightingRestoreHint => T("💡 勾选“不设置”后，启动和休眠恢复不会应用已保存灯效。",
+        "💡 勾選「不設定」後，啟動和休眠恢復不會套用已儲存燈效。",
+        "💡 When Do not configure is checked, saved lighting is not restored at startup or resume.");
 
     // ─────────────────────────────────────────────────────────────────────────
     // 灯光控制 — 单键 RGB
     // ─────────────────────────────────────────────────────────────────────────
-    public static string LightingPerKeyTitle => T("单键 RGB（测试功能）", "單鍵 RGB（測試功能）", "Per-Key RGB (Experimental)");
+    public static string LightingPerKeyTitle => T("逐键 RGB", "逐鍵 RGB", "Per-Key RGB");
     public static string LightingPerKeyStaticColor => T("静态颜色", "靜態顏色", "Static Color");
     public static string LightingPerKeyAnimation => T("动画效果", "動畫效果", "Animation");
     public static string LightingPerKeyBrightness => T("亮度", "亮度", "Brightness");
@@ -436,10 +439,7 @@
     // 灯光控制 — 四分区/灯条标题
     // ─────────────────────────────────────────────────────────────────────────
     public static string LightingFourZoneKeyboard => T("四分区/单分区键盘", "四分割區/單分割區鍵盤", "4-Zone/1-Zone Keyboard");
-    public static string LightingLightBar => T("灯条（测试功能）", "燈條（測試功能）", "Light Bar (Experimental)");
-    public static string LightingBrightnessRangeTip => T("💡 亮度范围可能为0~100，也可能为100关228开",
-        "💡 亮度範圍可能為0~100，也可能為100關228開",
-        "💡 Brightness range may be 0-100, or 100=off, 228=on");
+    public static string LightingLightBar => T("灯条", "燈條", "Light Bar");
 
     // ─────────────────────────────────────────────────────────────────────────
     // 系统信息中的 NVIDIA 功率限制动态文本
@@ -455,6 +455,8 @@
     public static string KbTypeNormal => T("普通", "普通", "Normal");
     public static string KbTypeFourZoneWithNumpad => T("四分区带小键盘", "四分割區帶數字鍵", "4-Zone with Numpad");
     public static string KbTypeFourZoneWithoutNumpad => T("四分区无小键盘", "四分割區無數字鍵", "4-Zone without Numpad");
+    public static string KbTypeFourZoneMCUWithNumpad => T("MCU 四分区带小键盘", "MCU 四分割區帶數字鍵", "MCU 4-Zone with Numpad");
+    public static string KbTypeFourZoneMCUWithoutNumpad => T("MCU 四分区无小键盘", "MCU 四分割區無數字鍵", "MCU 4-Zone without Numpad");
     public static string KbTypeRgbPerKey => T("单键 RGB", "單鍵 RGB", "Per-Key RGB");
     public static string KbTypeOneZoneWithNumpad => T("单分区带小键盘", "單分割區帶數字鍵", "1-Zone with Numpad");
     public static string KbTypeOneZoneWithoutNumpad => T("单分区无小键盘", "單分割區無數字鍵", "1-Zone without Numpad");

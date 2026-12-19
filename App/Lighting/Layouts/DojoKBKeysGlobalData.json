@@ -1,0 +1,206 @@
+//Format: [X offset, Y offset, Width, Height, Name]
+// If Name == empty string then the next key will change the row
+// Format: [New X, New Y , Width, Height, Keep here empty]
+// you'll only input the Name for the button.
+// Note that you should list them by byte order, thus could be added in the same order as byte defined in spec.
+// and can then control them (HW & UI) easily in following steps.
+[
+  [ 322, 144, 26, 19, "KeyEsc" ], // byte 0 [page1, row1]
+  [ 322, 144, 26, 19, "KeyEsc" ],
+  [ 351, 144, 26, 19, "KeyF1" ],
+  [ 351, 144, 26, 19, "KeyF1" ],
+  [ 380, 144, 26, 19, "KeyF2" ],
+  [ 380, 144, 26, 19, "KeyF2" ],
+  [ 409, 144, 26, 19, "KeyF3" ],
+  [ 409, 144, 26, 19, "KeyF3" ],
+  [ 438, 144, 26, 19, "KeyF4" ],
+  [ 438, 144, 26, 19, "KeyF4" ],
+
+  [ 467, 144, 26, 19, "KeyF5" ], // byte10 [page1, row2]
+  [ 467, 144, 26, 19, "KeyF5" ],
+  [ 496, 144, 26, 19, "KeyF6" ],
+  [ 496, 144, 26, 19, "KeyF6" ],
+  [ 525, 144, 26, 19, "KeyF7" ],
+  [ 525, 144, 26, 19, "KeyF7" ],
+  [ 554, 144, 26, 19, "KeyF8" ],
+  [ 554, 144, 26, 19, "KeyF8" ],
+  [ 583, 144, 26, 19, "KeyF9" ],
+  [ 583, 144, 26, 19, "KeyF9" ],
+
+  [ 612, 144, 26, 19, "KeyF10" ], // byte20 [page1, row3]
+  [ 612, 144, 26, 19, "KeyF10" ],
+  [ 641, 144, 26, 19, "KeyF11" ],
+  [ 641, 144, 26, 19, "KeyF11" ],
+  [ 670, 144, 26, 19, "KeyF12" ],
+  [ 670, 144, 26, 19, "KeyF12" ],
+  [ 699, 144, 26, 19, "KeyDel" ],
+  [ 699, 144, 26, 19, "KeyDel" ],
+  [ 728, 144, 23, 19, "KeyOmen" ],
+  [ 754, 144, 23, 19, "KeyCalc" ],
+
+  [ 780, 144, 23, 19, "KeySetting" ], // byte30 [page1, row4]
+  [ 806, 144, 23, 19, "KeyPower" ],
+  [ 322, 166, 21, 25, "KeyTilde" ],
+  [ 322, 166, 21, 25, "KeyTilde" ],
+  [ 346, 166, 25, 25, "Key1" ],
+  [ 346, 166, 25, 25, "Key1" ],
+  [ 374, 166, 25, 25, "Key2" ],
+  [ 374, 166, 25, 25, "Key2" ],
+  [ 402, 166, 25, 25, "Key3" ],
+  [ 402, 166, 25, 25, "Key3" ],
+
+  [ 430, 166, 25, 25, "Key4" ], // byte40 [page1, row5]
+  [ 430, 166, 25, 25, "Key4" ],
+  [ 458, 166, 25, 25, "Key5" ],
+  [ 458, 166, 25, 25, "Key5" ],
+  [ 486, 166, 25, 25, "Key6" ],
+  [ 486, 166, 25, 25, "Key6" ],
+  [ 514, 166, 25, 25, "Key7" ],
+  [ 514, 166, 25, 25, "Key7" ],
+  [ 542, 166, 25, 25, "Key8" ],
+  [ 542, 166, 25, 25, "Key8" ],
+
+  [ 570, 166, 25, 25, "Key9" ], // byte50 [page1, row6] 
+  [ 570, 166, 25, 25, "Key9" ],
+  [ 598, 166, 25, 25, "Key0" ],
+  [ 598, 166, 25, 25, "Key0" ],
+  [ 626, 166, 25, 25, "KeyHyphen" ],
+  [ 626, 166, 25, 25, "KeyHyphen" ],
+  [ 654, 166, 25, 25, "KeyEqual" ],
+  [ 654, 166, 25, 25, "KeyEqual" ],
+  [ 682, 166, 43, 25, "KeyBack" ],
+  [ 682, 166, 43, 25, "KeyBack" ],
+
+  [ 682, 166, 43, 25, "KeyBack" ], // byte60 [page2, row1]
+  [ 682, 166, 43, 25, "KeyBack" ],
+  [ 682, 166, 43, 25, "KeyBack" ],
+  [ 682, 166, 43, 25, "KeyBack" ],
+  [ 728, 166, 23, 25, "KeyNumPad" ],
+  [ 754, 166, 23, 25, "KeyNumSlash" ],
+  [ 780, 166, 23, 25, "KeyNumStar" ],
+  [ 806, 166, 23, 25, "KeyNumDash" ],
+  [ 322, 195, 31, 25, "KeyTab" ],
+  [ 322, 195, 31, 25, "KeyTab" ],
+
+  [ 322, 195, 31, 25, "KeyTab" ], // byte70 [page2, row2]
+  [ 322, 195, 31, 25, "KeyTab" ],
+  [ 356, 195, 25, 25, "KeyQ" ],
+  [ 384, 195, 25, 25, "KeyW" ],
+  [ 412, 195, 25, 25, "KeyE" ],
+  [ 440, 195, 25, 25, "KeyR" ],
+  [ 468, 195, 25, 25, "KeyT" ],
+  [ 496, 195, 25, 25, "KeyY" ],
+  [ 524, 195, 25, 25, "KeyU" ],
+  [ 552, 195, 25, 25, "KeyI" ],
+
+  [ 580, 195, 25, 25, "KeyO" ], // byte80 [page2, row3]
+  [ 608, 195, 25, 25, "KeyP" ],
+  [ 636, 195, 25, 25, "KeyBracketsL" ],
+  [ 636, 195, 25, 25, "KeyBracketsL" ],
+  [ 664, 195, 25, 25, "KeyBracketsR" ],
+  [ 664, 195, 25, 25, "KeyBracketsR" ],
+  [ 692, 195, 33, 25, "KeyBackslash" ],
+  [ 692, 195, 33, 25, "KeyBackslash" ],
+  [ 728, 195, 23, 25, "KeyNum7" ],
+  [ 754, 195, 23, 25, "KeyNum8" ],
+
+  [ 780, 195, 23, 25, "KeyNum9" ], // byte90 [page2, row4]
+  [ 806, 195, 23, 54, "KeyNumPlus" ],
+  [ 806, 195, 23, 54, "KeyNumPlus" ],
+  [ 806, 195, 23, 54, "KeyNumPlus" ],
+  [ 806, 195, 23, 54, "KeyNumPlus" ],
+  [ 322, 224, 38, 25, "KeyCaps" ],
+  [ 322, 224, 38, 25, "KeyCaps" ],
+  [ 322, 224, 38, 25, "KeyCaps" ],
+  [ 322, 224, 38, 25, "KeyCaps" ],
+  [ 322, 224, 38, 25, "KeyCaps" ],
+
+  [ 363, 224, 25, 25, "KeyA" ], // byte100 [page2, row5]
+  [ 391, 224, 25, 25, "KeyS" ],
+  [ 419, 224, 25, 25, "KeyD" ],
+  [ 447, 224, 25, 25, "KeyF" ],
+  [ 475, 224, 25, 25, "KeyG" ],
+  [ 503, 224, 25, 25, "KeyH" ],
+  [ 531, 224, 25, 25, "KeyJ" ],
+  [ 559, 224, 25, 25, "KeyK" ],
+  [ 587, 224, 25, 25, "KeyL" ],
+  [ 615, 224, 25, 25, "KeyColon" ],
+
+  [ 615, 224, 25, 25, "KeyColon" ], // byte110 [page2, row6]
+  [ 643, 224, 25, 25, "KeyQuote" ],
+  [ 643, 224, 25, 25, "KeyQuote" ],
+  [ 671, 224, 54, 25, "KeyEnter" ],
+  [ 671, 224, 54, 25, "KeyEnter" ],
+  [ 671, 224, 54, 25, "KeyEnter" ],
+  [ 671, 224, 54, 25, "KeyEnter" ],
+  [ 671, 224, 54, 25, "KeyEnter" ],
+  [ 728, 224, 23, 25, "KeyNum4" ],
+  [ 754, 224, 23, 25, "KeyNum5" ],
+
+  [ 780, 224, 23, 25, "KeyNum6" ], // byte120 [page3, row1]
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 322, 253, 52, 25, "KeyShiftL" ],
+  [ 377, 253, 25, 25, "KeyZ" ],
+  [ 405, 253, 25, 25, "KeyX" ],
+
+  [ 433, 253, 25, 25, "KeyC" ], // byte130 [page3, row2]
+  [ 461, 253, 25, 25, "KeyV" ],
+  [ 489, 253, 25, 25, "KeyB" ],
+  [ 517, 253, 25, 25, "KeyN" ],
+  [ 545, 253, 25, 25, "KeyM" ],
+  [ 573, 253, 25, 25, "KeyComma" ],
+  [ 573, 253, 25, 25, "KeyComma" ],
+  [ 601, 253, 25, 25, "KeyDot" ],
+  [ 601, 253, 25, 25, "KeyDot" ],
+  [ 629, 253, 25, 25, "KeySlash" ],
+
+  [ 629, 253, 25, 25, "KeySlash" ], // byte140 [page3, row3]
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 657, 253, 68, 25, "KeyShiftR" ],
+  [ 728, 253, 23, 25, "KeyNum1" ],
+  [ 754, 253, 23, 25, "KeyNum2" ],
+  [ 780, 253, 23, 25, "KeyNum3" ],
+
+  [ 806, 253, 23, 55, "KeyNumEnter" ], // byte150 [page3, row4]
+  [ 806, 253, 23, 55, "KeyNumEnter" ],
+  [ 806, 253, 23, 55, "KeyNumEnter" ],
+  [ 806, 253, 23, 55, "KeyNumEnter" ],
+  [ 322, 282, 25, 25, "KeyCtrlL" ],
+  [ 350, 282, 25, 25, "KeyFNL" ],
+  [ 378, 282, 25, 25, "KeyWin" ],
+  [ 406, 282, 25, 25, "KeyAltL" ],
+  [ 434, 282, 137, 25, "KeySpace" ],
+  [ 434, 282, 137, 25, "KeySpace" ],
+
+  [ 434, 282, 137, 25, "KeySpace" ], // byte160 [page3, row5]
+  [ 434, 282, 137, 25, "KeySpace" ],
+  [ 434, 282, 137, 25, "KeySpace" ],
+  [ 574, 282, 25, 25, "KeyAltR" ],
+  [ 602, 282, 25, 25, "KeyCopliot" ],
+  [ 630, 282, 25, 25, "KeyArrLeft" ],
+  [ 658, 282, 39, 12, "KeyArrUP" ],
+  [ 658, 282, 39, 12, "KeyArrUP" ],
+  [ 658, 295, 39, 12, "KeyArrDown" ],
+  [ 658, 295, 39, 12, "KeyArrDown" ],
+
+  [ 700, 282, 25, 25, "KeyArrRight" ], // byte170 [page3, row6]
+  [ 728, 282, 49, 25, "KeyNum0" ],
+  [ 728, 282, 49, 25, "KeyNum0" ],
+  [ 728, 282, 49, 25, "KeyNum0" ],
+  [ 780, 282, 23, 25, "KeyNumDel" ],
+  [ 608, 195, 25, 25, "KeyP" ],
+  [ 780, 282, 23, 25, "KeyNumDel" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 780, 282, 23, 25, "KeyNumDel" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 780, 282, 23, 25, "KeyNumDel" ], //some of the bytes are empty but fill it up here for easy control to UI
+  [ 780, 282, 23, 25, "KeyNumDel" ] //some of the bytes are empty but fill it up here for easy control to UI
+
+]
