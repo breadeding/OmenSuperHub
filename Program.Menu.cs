@@ -55,6 +55,7 @@ namespace OmenSuperHub {
         case "dynamic": UpdateDynamicIcon(); break;
       }
 
+      AppTheme.Initialize(colorMode, trayIcon.ContextMenuStrip);
       BuildTrayMenu(trayIcon.ContextMenuStrip);
       // 延迟启动 Raw Input 监听，避免增加托盘初始化耗时
       var rawInputStartTimer = new System.Windows.Forms.Timer { Interval = 10 };
@@ -264,6 +265,7 @@ namespace OmenSuperHub {
           renameForm.Controls.Add(inputBox);
           renameForm.Controls.Add(confirmation);
           renameForm.AcceptButton = confirmation;
+          AppTheme.Apply(renameForm);
 
           if (renameForm.ShowDialog() == DialogResult.OK) {
             string result = inputBox.Text;
@@ -1502,6 +1504,21 @@ namespace OmenSuperHub {
       menu.Items.Add(omenKeyMenu);
 
       ToolStripMenuItem settingMenu = new ToolStripMenuItem(Strings.OtherSettings);
+      ToolStripMenuItem colorModeMenu = new ToolStripMenuItem(Strings.ColorModeMenu);
+      var colorModes = new (string label, string code)[] {
+        (Strings.ColorModeLight, AppTheme.LightMode),
+        (Strings.ColorModeDark, AppTheme.DarkMode),
+        (Strings.ColorModeSystem, AppTheme.SystemMode),
+      };
+      foreach (var mode in colorModes) {
+        var localMode = mode;
+        colorModeMenu.DropDownItems.Add(CreateMenuItem(localMode.label, "colorModeGroup", (s, e) => {
+          colorMode = localMode.code;
+          AppTheme.SetMode(colorMode);
+          SaveConfig("ColorMode");
+        }, colorMode == localMode.code));
+      }
+      settingMenu.DropDownItems.Add(colorModeMenu);
       languageMenu = new ToolStripMenuItem(Strings.LanguageMenu);
       var langItems = new (string label, string code)[] {
         (Strings.LangSimplified,  "zh-CN"),
@@ -1575,8 +1592,9 @@ namespace OmenSuperHub {
       menu.Items.Add(new ToolStripSeparator()); // Separator between groups
       menu.Items.Add(CreateMenuItem(Strings.Exit, null, (s, e) => Exit(), false));
 
-      // 所有菜单项添加完毕后，递归挂载 Closing 事件
+      // 所有菜单项添加完毕后，递归挂载 Closing 事件并应用当前颜色模式
       AttachClosingHandler(menu);
+      AppTheme.Apply(menu);
     }
 
     static void AttachClosingHandler(ToolStripDropDown dropDown) {
@@ -1736,6 +1754,7 @@ namespace OmenSuperHub {
       timer.Start();
 
       // 显示模态对话框（阻止父窗体操作）
+      AppTheme.Apply(progressForm);
       progressForm.ShowDialog();
 
       // 注意：ShowDialog 会阻塞直到窗体关闭，但内部倒计时和停止按钮正常工作

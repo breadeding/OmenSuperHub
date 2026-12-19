@@ -102,6 +102,7 @@ namespace OmenSuperHub.App.Lighting
                     Cursor = Cursors.Hand,
                     AccessibleName = "选择颜色 " + color
                 };
+                swatch.Tag = OmenSuperHub.AppTheme.PreserveColorsTag;
                 swatch.FlatAppearance.BorderSize = 0;
                 swatch.Paint += (sender, args) =>
                 {
@@ -133,6 +134,7 @@ namespace OmenSuperHub.App.Lighting
                 Margin = new Padding(2, 3, 7, 0),
                 BackColor = selectedColor.ToGdi()
             };
+            selectedColorSwatch.Tag = OmenSuperHub.AppTheme.PreserveColorsTag;
             selectedColorSwatch.Paint += (sender, args) =>
             {
                 using (Pen pen = new Pen(Color.FromArgb(110, 116, 130)))
@@ -150,6 +152,7 @@ namespace OmenSuperHub.App.Lighting
             colorBar.Controls.Add(selectedColorLabel);
 
             canvas = new PerKeyCanvas(runtime.Layout, runtime.Profile.Keyboard.StaticColors) { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 8) };
+            canvas.Tag = OmenSuperHub.AppTheme.PreserveColorsTag;
             root.Controls.Add(canvas, 0, 1);
 
             var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
@@ -218,6 +221,7 @@ namespace OmenSuperHub.App.Lighting
             };
             statusStrip.Items.Add(statusLabel);
             root.Controls.Add(statusStrip, 0, 3);
+            OmenSuperHub.AppTheme.Apply(this);
         }
 
         protected override void OnShown(EventArgs e)
@@ -260,6 +264,7 @@ namespace OmenSuperHub.App.Lighting
             };
             button.FlatAppearance.BorderColor = primary ? Color.FromArgb(52, 103, 220) : Color.FromArgb(195, 200, 212);
             button.FlatAppearance.BorderSize = 1;
+            if (primary) button.Tag = OmenSuperHub.AppTheme.PreserveColorsTag;
             return button;
         }
 

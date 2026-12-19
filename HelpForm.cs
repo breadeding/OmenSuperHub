@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Windows.Forms;
 
 namespace OmenSuperHub {
-  public partial class HelpForm : Form {
+  public partial class HelpForm : Form, IAppThemeAware {
     private static HelpForm _instance;
     private WebBrowser webBrowser;
 
@@ -30,7 +30,11 @@ namespace OmenSuperHub {
       webBrowser.Navigating += WebBrowser_Navigating;
       Controls.Add(webBrowser);
 
-      LoadHelpContent();
+      AppTheme.Apply(this);
+    }
+
+    void IAppThemeAware.ApplyAppTheme() {
+      if (webBrowser != null) LoadHelpContent();
     }
 
     private void WebBrowser_Navigating(object sender, WebBrowserNavigatingEventArgs e) {
@@ -82,6 +86,14 @@ namespace OmenSuperHub {
           break;
       }
 
+      AppThemePalette palette = AppTheme.Palette;
+      string textColor = ColorTranslator.ToHtml(palette.Text);
+      string backgroundColor = ColorTranslator.ToHtml(palette.Window);
+      string surfaceColor = ColorTranslator.ToHtml(palette.Surface);
+      string headingColor = ColorTranslator.ToHtml(palette.IsDark ? palette.Text : Color.FromArgb(44, 62, 80));
+      string accentColor = ColorTranslator.ToHtml(palette.Accent);
+      string borderColor = ColorTranslator.ToHtml(palette.Border);
+
       return $@"<!DOCTYPE html>
 <html>
 <head>
@@ -92,24 +104,25 @@ namespace OmenSuperHub {
         font-size: 12pt;
         line-height: 1.5;
         margin: 16px;
-        color: #1e1e1e;
-        background-color: #fefefe;
+        color: {textColor};
+        background-color: {backgroundColor};
     }}
     h1 {{
         font-size: 1.6em;
         margin-top: 0;
-        color: #2c3e50;
+        color: {headingColor};
     }}
     h2 {{
         font-size: 1.3em;
         margin-top: 0.2em;
         margin-bottom: 0.4em;
-        color: #2980b9;
-        border-left: 5px solid #2980b9;
+        color: {accentColor};
+        border-left: 5px solid {accentColor};
         padding-left: 12px;
     }}
     .update-list {{
         padding: 0 16px;
+        background-color: {surfaceColor};
     }}
     .update-list p {{
         font-size: 1.1em;
@@ -122,7 +135,7 @@ namespace OmenSuperHub {
         padding-left: 10px;
     }}
     a {{
-        color: #3498db;
+        color: {accentColor};
         text-decoration: none;
     }}
     a:hover {{
@@ -131,7 +144,7 @@ namespace OmenSuperHub {
     hr {{
         margin: 20px 0;
         border: none;
-        border-top: 1px solid #ddd;
+        border-top: 1px solid {borderColor};
     }}
 </style>
 </head>
@@ -210,6 +223,7 @@ namespace OmenSuperHub {
 <p>(5) 设置开机自启后，程序会自动创建任务计划程序实现开机自启；</p>
 <p>(6) 关闭开机自启后，程序会清除任务计划程序；</p>
 <p>(7) “语言”菜单可切换简体中文、繁体中文和英语，重启后完全生效。</p>
+<p>(8) “颜色模式”支持浅色、深色和跟随系统（默认）；跟随系统时会随 Windows 应用颜色模式自动切换。</p>
 ";
     }
 
@@ -282,6 +296,7 @@ namespace OmenSuperHub {
 <p>(5) 設定開機自啟後，程式會自動建立任務排程實現開機自啟；</p>
 <p>(6) 關閉開機自啟後，程式會清除任務排程；</p>
 <p>(7) 「語言」選單可切換簡體中文、繁體中文和英文，重啟後完全生效。</p>
+<p>(8) 「顏色模式」支援淺色、深色和跟隨系統（預設）；跟隨系統時會隨 Windows 應用程式顏色模式自動切換。</p>
 ";
     }
 
@@ -354,6 +369,7 @@ namespace OmenSuperHub {
 <p>(5) Autostart: creates a Task Scheduler entry to launch OSH at boot;</p>
 <p>(6) Disable autostart: removes the Task Scheduler entry;</p>
 <p>(7) Language: switch between Simplified Chinese, Traditional Chinese, and English. Restart to fully apply.</p>
+<p>(8) Color Mode: choose Light, Dark, or Follow System (default). Follow System tracks the Windows app color mode automatically.</p>
 ";
     }
   }

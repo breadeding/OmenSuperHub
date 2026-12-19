@@ -563,6 +563,10 @@
     public static string IconDynamic => T("动态图标", "動態圖示", "Dynamic Icon");
     public static string DataLocalize => T("数据本地化", "資料本地化", "Data Localize");
     public static string AutoStart => T("开机自启", "開機自啟", "Autostart");
+    public static string ColorModeMenu => T("颜色模式", "顏色模式", "Color Mode");
+    public static string ColorModeLight => T("浅色", "淺色", "Light");
+    public static string ColorModeDark => T("深色", "深色", "Dark");
+    public static string ColorModeSystem => T("跟随系统", "跟隨系統", "Follow System");
 
     // ─────────────────────────────────────────────────────────────────────────
     // 系统信息标签

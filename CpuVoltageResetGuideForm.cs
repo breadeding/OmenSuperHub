@@ -152,6 +152,7 @@ namespace OmenSuperHub {
         if (DialogResult == DialogResult.None)
           DialogResult = DialogResult.Cancel;
       };
+      AppTheme.Apply(this);
     }
 
     private static string NormalizeNewlines(string value) {

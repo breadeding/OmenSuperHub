@@ -88,6 +88,7 @@ namespace OmenSuperHub {
 
     private static void ActivateForm(Form form) {
       if (form == null || form.IsDisposed) return;
+      AppTheme.Apply(form);
       if (form.WindowState == FormWindowState.Minimized) {
         form.WindowState = FormWindowState.Normal;
       }

@@ -310,6 +310,7 @@
     <Reference Include="WindowsFormsIntegration" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="App\ThemeManager.cs" />
     <Compile Include="App\Logger.cs" />
     <Compile Include="App\OmenLighting.cs" />
     <Compile Include="App\Lighting\LightingModels.cs" />

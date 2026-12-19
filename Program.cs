@@ -111,6 +111,7 @@ namespace OmenSuperHub {
     static readonly string[] PresetOrder = { "PresetExtreme", "PresetGpuPriority", "PresetLightUse", "PresetCustom1", "PresetCustom2", "PresetCustom3" };
     static string currentPreset = "PresetCustom1", presetCustom1Name = Strings.PresetCustom1, presetCustom2Name = Strings.PresetCustom2, presetCustom3Name = Strings.PresetCustom3;
     static string fanTable = "cool", fanControl = "auto", tempSensitivity = "high", tppPower = "null", iccMax = "null", acLoadline = "null", cpuPower = "null", tgpPower = "on", ppabPower = "on", dState = "normal", autoStart = "off", customIcon = "original", floatingBar = "off", floatingBarLoc = "left", floatingBarScreen = "", omenKey = OmenKeyActions.Default, omenKeyAppPath = "", omenKeyAppName = "", omenKeyShortcut = "", omenKeyPresetCandidates = "", dataLocalize = "off", appLanguage = "zh-CN", autoFanProtect = "on";
+    static string colorMode = AppTheme.SystemMode;
     static volatile bool monitorFan = false;
     static bool skipCheckedUpdate = false; // action 内拦截时置 true，阻止 CreateMenuItem 覆盖勾选
     static bool showCPUTemp = true, showCPUPower = true, showCPUFrequency = false, showGPUTemp = true, showGPUPower = true, showGPUFrequency = false;
@@ -316,6 +317,7 @@ namespace OmenSuperHub {
         }
 
         LoadLanguageSetting();  // 必须在 InitTrayIcon 之前，使菜单使用正确语言
+        LoadColorModeSetting(); // 创建菜单及窗体前解析颜色模式，默认跟随系统
         InitTrayIcon();
         uiContext = SynchronizationContext.Current;
         //Console.WriteLine($"3: {sw.ElapsedMilliseconds}ms");

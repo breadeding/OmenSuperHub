@@ -323,6 +323,18 @@ namespace OmenSuperHub {
       ApplyLanguage(appLanguage);
     }
 
+    static void LoadColorModeSetting() {
+      colorMode = AppTheme.SystemMode;
+      try {
+        using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\OmenSuperHub")) {
+          if (key != null)
+            colorMode = AppTheme.NormalizeMode(key.GetValue("ColorMode", AppTheme.SystemMode) as string);
+        }
+      } catch (Exception ex) {
+        Logger.Error($"LoadColorModeSetting: {ex.Message}");
+      }
+    }
+
     static void ApplyLanguage(string lang) {
       switch (lang) {
         case "zh-TW": Strings.Current = AppLanguage.TraditionalChinese; break;
@@ -805,6 +817,7 @@ namespace OmenSuperHub {
               key.SetValue("AutoStart", autoStart);
               key.SetValue("AlreadyRead", alreadyRead);
               key.SetValue("CustomIcon", customIcon);
+              key.SetValue("ColorMode", colorMode);
               key.SetValue("OmenKey", omenKey);
               key.SetValue("OmenKeyAppPath", omenKeyAppPath);
               key.SetValue("OmenKeyAppName", omenKeyAppName);
@@ -897,6 +910,9 @@ namespace OmenSuperHub {
                   break;
                 case "CustomIcon":
                   key.SetValue("CustomIcon", customIcon);
+                  break;
+                case "ColorMode":
+                  key.SetValue("ColorMode", colorMode);
                   break;
                 case "OmenKey":
                   key.SetValue("OmenKey", omenKey);

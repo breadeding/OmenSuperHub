@@ -13,7 +13,7 @@ namespace OmenSuperHub {
     SavedAndApplied
   }
 
-  public sealed class FanCurveForm : Form {
+  public sealed class FanCurveForm : Form, IAppThemeAware {
     private const string SeriesName = "FanSpeed";
     private const int PointHitRadius = 12;
     private const int PointHitRadiusSquared = PointHitRadius * PointHitRadius;
@@ -98,6 +98,25 @@ namespace OmenSuperHub {
       loadButton.Click += LoadButton_Click;
 
       ApplyProfile(initialProfile);
+      AppTheme.Apply(this);
+    }
+
+    void IAppThemeAware.ApplyAppTheme() {
+      AppThemePalette palette = AppTheme.Palette;
+      foreach (Chart chart in new[] { cpuChart, gpuChart }) {
+        chart.BackColor = palette.Window;
+        ChartArea area = chart.ChartAreas[0];
+        area.BackColor = palette.Surface;
+        foreach (Axis axis in new[] { area.AxisX, area.AxisY }) {
+          axis.LineColor = palette.Border;
+          axis.MajorGrid.LineColor = palette.Grid;
+          axis.LabelStyle.ForeColor = palette.SecondaryText;
+          axis.TitleForeColor = palette.Text;
+        }
+        chart.Series[SeriesName].Color = palette.Accent;
+        chart.Series[SeriesName].MarkerBorderColor = palette.Surface;
+        chart.Invalidate();
+      }
     }
 
     protected override CreateParams CreateParams {
