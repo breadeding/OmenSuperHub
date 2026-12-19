@@ -740,7 +740,6 @@ namespace OmenSuperHub {
 
     [HandleProcessCorruptedStateExceptions]
     static void RunHardwareMonitor() {
-      bool isEnabled = false;
       //Console.Error.WriteLine("CRASH: " + $"1: {sw.ElapsedMilliseconds}ms");
       var computer = new LibreComputer() { };
       //Console.Error.WriteLine("CRASH: " + $"2: {sw.ElapsedMilliseconds}ms");
@@ -752,101 +751,129 @@ namespace OmenSuperHub {
       }
       //Console.Error.WriteLine("CRASH: " + $"3: {sw.ElapsedMilliseconds}ms");
       int sleepMs = 1000;
+      using (var startSignal = new ManualResetEventSlim(false)) {
+        var readThread = new Thread(() => {
+          while (true) {
+            string line = Console.ReadLine();
+            if (line == null) Environment.Exit(0);
+            if (line == "GPU:ON") {
+              computer.IsGpuEnabled = true;
+            }
+            if (line == "GPU:OFF") {
+              computer.IsGpuEnabled = false;
+            }
+            if (line == "CPU:ON") {
+              computer.IsCpuEnabled = true;
+            }
+            if (line == "CPU:OFF") {
+              computer.IsCpuEnabled = false;
+            }
+            if (line.StartsWith("INTERVAL:") && int.TryParse(line.Substring(9), out int ms) && ms > 0)
+              Volatile.Write(ref sleepMs, ms);
+            if (line == "START")
+              startSignal.Set();
+          }
+        });
+        readThread.IsBackground = true;
+        readThread.Start();
 
-      var readThread = new Thread(() => {
+        float tCpu = 50, pCpu = 0, tGpu = 40, pGpu = 0;
+
+        // 等父进程完成 CPU、GPU 和采样间隔配置，再开始第一批采样。
+        startSignal.Wait();
+        bool firstFramePending = true;
+        var initialDataTimer = Stopwatch.StartNew();
+        const int initialDataTimeoutMs = 3000;
+        var sampleTimer = new Stopwatch();
+        //Console.Error.WriteLine("CRASH: " + $"4: {sw.ElapsedMilliseconds}ms");
         while (true) {
-          string line = Console.ReadLine();
-          if (line == null) Environment.Exit(0);
-          if (line == "GPU:ON") {
-            isEnabled = false;
-            computer.IsGpuEnabled = true;
-            isEnabled = true;
-          }
-          if (line == "GPU:OFF") {
-            computer.IsGpuEnabled = false;
-          }
-          if (line == "CPU:ON") {
-            isEnabled = false;
-            computer.IsCpuEnabled = true;
-            isEnabled = true;
-          }
-          if (line == "CPU:OFF") {
-            computer.IsCpuEnabled = false;
-          }
-          if (line.StartsWith("INTERVAL:") && int.TryParse(line.Substring(9), out int ms) && ms > 0)
-            sleepMs = ms;
-        }
-      });
-      readThread.IsBackground = true;
-      readThread.Start();
+          sampleTimer.Restart();
+          bool gGpu = false;
+          bool cpuTempSampleValid = false, cpuPowerSampleValid = false, gpuTempSampleValid = false;
+          bool exactCpuClockFound = false;
+          float fCpu = 0, fGpu = 0;
+          try {
+            foreach (LibreIHardware hw in computer.Hardware) {
+              if (hw.HardwareType != LibreHardwareType.Cpu && hw.HardwareType != LibreHardwareType.GpuNvidia && hw.HardwareType != LibreHardwareType.GpuAmd) continue;
 
-      float tCpu = 50, pCpu = 0, tGpu = 40, pGpu = 0;
-
-      while (!isEnabled) {
-        Thread.Sleep(1);
-      }
-      // 等待可能的第二个监控打开
-      Thread.Sleep(1);
-      while (!isEnabled) {
-        Thread.Sleep(1);
-      }
-      //Console.Error.WriteLine("CRASH: " + $"4: {sw.ElapsedMilliseconds}ms");
-      while (true) {
-        bool gGpu = false;
-        bool exactCpuClockFound = false;
-        float fCpu = 0, fGpu = 0;
-        try {
-          foreach (LibreIHardware hw in computer.Hardware) {
-            if (hw.HardwareType != LibreHardwareType.Cpu && hw.HardwareType != LibreHardwareType.GpuNvidia && hw.HardwareType != LibreHardwareType.GpuAmd) continue;
-
-            // 如果底层驱动对象因为驱动更新导致句柄无效，Update会抛出异常。
-            // 此时我们直接让子进程退出，父进程会重新启动一个新的子进程来进行初始化。
-            try {
-              hw.Update();
-            } catch (Exception ex) {
-              Console.Error.WriteLine("CRASH: Update failed - " + ex.Message);
-              Environment.Exit(1);
-            }
-            //Console.Error.WriteLine("CRASH: " + $"5: {sw.ElapsedMilliseconds}ms");
-            foreach (LibreISensor sensor in hw.Sensors) {
+              // 如果底层驱动对象因为驱动更新导致句柄无效，Update会抛出异常。
+              // 此时我们直接让子进程退出，父进程会重新启动一个新的子进程来进行初始化。
               try {
-                if (hw.HardwareType == LibreHardwareType.Cpu) {
-                  if (sensor.SensorType == LibreSensorType.Temperature && (sensor.Name.Contains("Package") || sensor.Name.Contains("Tctl/Tdie")))
-                    tCpu = sensor.Value.GetValueOrDefault();
-                  if (sensor.SensorType == LibreSensorType.Power && sensor.Name.Contains("Package"))
-                    pCpu = sensor.Value.GetValueOrDefault();
-                  if (sensor.SensorType == LibreSensorType.Clock && sensor.Value.HasValue) {
-                    if (sensor.Name == "CPU Core" || sensor.Name == "CPU Core #1") {
-                      fCpu = sensor.Value.GetValueOrDefault();
-                      exactCpuClockFound = true;
-                    } else if (!exactCpuClockFound && fCpu <= 0 && sensor.Name != "Bus Speed") {
-                      fCpu = sensor.Value.GetValueOrDefault();
+                hw.Update();
+              } catch (Exception ex) {
+                Console.Error.WriteLine("CRASH: Update failed - " + ex.Message);
+                Environment.Exit(1);
+              }
+              //Console.Error.WriteLine("CRASH: " + $"5: {sw.ElapsedMilliseconds}ms");
+              foreach (LibreISensor sensor in hw.Sensors) {
+                try {
+                  if (hw.HardwareType == LibreHardwareType.Cpu) {
+                    if (sensor.SensorType == LibreSensorType.Temperature && (sensor.Name.Contains("Package") || sensor.Name.Contains("Tctl/Tdie"))) {
+                      float? value = sensor.Value;
+                      if (value.HasValue && !float.IsNaN(value.Value) && !float.IsInfinity(value.Value)) {
+                        tCpu = value.Value;
+                        cpuTempSampleValid = true;
+                      }
                     }
-                  }
-                } else if (hw.HardwareType == LibreHardwareType.GpuNvidia || hw.HardwareType == LibreHardwareType.GpuAmd) {
-                  if (sensor.SensorType == LibreSensorType.Temperature && sensor.Name == "GPU Core")
-                    tGpu = sensor.Value.GetValueOrDefault();
-                  if (sensor.SensorType == LibreSensorType.Power && sensor.Name == "GPU Package") {
-                    if (sensor.Value.HasValue) {
-                      pGpu = sensor.Value.GetValueOrDefault();
-                      gGpu = true;
-                    } else {
-                      pGpu = -1;
-                      gGpu = false;
+                    if (sensor.SensorType == LibreSensorType.Power && sensor.Name.Contains("Package")) {
+                      float? value = sensor.Value;
+                      pCpu = value.GetValueOrDefault();
+                      // 悬浮窗只在 CPU 功耗大于 0 时显示该项，首帧也使用相同条件。
+                      cpuPowerSampleValid = value.HasValue && value.Value > 0 &&
+                          !float.IsNaN(value.Value) && !float.IsInfinity(value.Value);
                     }
+                    if (sensor.SensorType == LibreSensorType.Clock && sensor.Value.HasValue) {
+                      if (sensor.Name == "CPU Core" || sensor.Name == "CPU Core #1") {
+                        fCpu = sensor.Value.GetValueOrDefault();
+                        exactCpuClockFound = true;
+                      } else if (!exactCpuClockFound && fCpu <= 0 && sensor.Name != "Bus Speed") {
+                        fCpu = sensor.Value.GetValueOrDefault();
+                      }
+                    }
+                  } else if (hw.HardwareType == LibreHardwareType.GpuNvidia || hw.HardwareType == LibreHardwareType.GpuAmd) {
+                    if (sensor.SensorType == LibreSensorType.Temperature && sensor.Name == "GPU Core") {
+                      float? value = sensor.Value;
+                      if (value.HasValue && !float.IsNaN(value.Value) && !float.IsInfinity(value.Value)) {
+                        tGpu = value.Value;
+                        gpuTempSampleValid = true;
+                      }
+                    }
+                    if (sensor.SensorType == LibreSensorType.Power && sensor.Name == "GPU Package") {
+                      if (sensor.Value.HasValue) {
+                        pGpu = sensor.Value.GetValueOrDefault();
+                        gGpu = true;
+                      } else {
+                        pGpu = -1;
+                        gGpu = false;
+                      }
+                    }
+                    if (sensor.SensorType == LibreSensorType.Clock && sensor.Name == "GPU Core" && sensor.Value.HasValue)
+                      fGpu = sensor.Value.GetValueOrDefault();
                   }
-                  if (sensor.SensorType == LibreSensorType.Clock && sensor.Name == "GPU Core" && sensor.Value.HasValue)
-                    fGpu = sensor.Value.GetValueOrDefault();
-                }
-              } catch { }
+                } catch { }
+              }
             }
+
+            // 首帧等待所有已启用监控的有效数据，避免 CPU/GPU 首次显示相差一个采样周期。
+            // 传感器不可用时按超时降级，避免永久不输出。
+            bool initialFrameReady = (!computer.IsCpuEnabled || (cpuTempSampleValid && cpuPowerSampleValid)) &&
+                (!computer.IsGpuEnabled || (gpuTempSampleValid && gGpu));
+            if (!firstFramePending || initialFrameReady || initialDataTimer.ElapsedMilliseconds >= initialDataTimeoutMs) {
+              Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:F2};{1:F2};{2:F2};{3:F2};{4};{5:F2};{6:F2}", tCpu, pCpu, tGpu, pGpu, gGpu ? 1 : 0, fCpu, fGpu));
+              firstFramePending = false;
+            }
+          } catch (Exception ex) {
+            Console.Error.WriteLine("CRASH: " + ex.Message);
+            Environment.Exit(1);
           }
-          Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:F2};{1:F2};{2:F2};{3:F2};{4};{5:F2};{6:F2}", tCpu, pCpu, tGpu, pGpu, gGpu ? 1 : 0, fCpu, fGpu));
-        } catch (Exception ex) {
-          Console.Error.WriteLine("CRASH: " + ex.Message);
-          Environment.Exit(1);
+          // 首帧尚未输出时快速重试，避免数据稍晚就绪却额外等待一个完整采样周期。
+          // 首帧正常输出或超时降级后，恢复用户配置的采样周期。
+          int configuredInterval = Volatile.Read(ref sleepMs);
+          int targetInterval = firstFramePending ? 10 : configuredInterval;
+          int remainingDelay = targetInterval - (int)sampleTimer.ElapsedMilliseconds;
+          if (remainingDelay > 0)
+            Thread.Sleep(remainingDelay);
         }
-        Thread.Sleep(sleepMs);
       }
     }
 
@@ -942,6 +969,8 @@ namespace OmenSuperHub {
         SetGpuMonitorState(monitorGPU);
         SetCpuMonitorState(monitorCPU);
         SetMonitorInterval(monitorRefreshRate == "high" ? 250 : 1000);
+        // 全部配置发送完成后再放行子进程采样，保证首帧使用同一批配置。
+        hwMonitorIn.WriteLine("START");
       } catch (Exception) { }
     }
 
