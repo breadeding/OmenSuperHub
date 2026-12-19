@@ -406,43 +406,54 @@ namespace OmenSuperHub {
       LightingBoard = 100,  // 灯控板风扇，0x00000064
     }
 
+    private static readonly object fanTypeCacheLock = new object();
+    private static List<FanType> cachedFanTypes;
+    private static List<bool> cachedFanCapabilities;
+
     /// <summary>
-    /// 获取风扇类型列表和能力位列表（与 OG H 源码逻辑完全一致）
+    /// 获取风扇类型和能力位（与 OGH 源码逻辑一致）。成功结果在进程内缓存，
+    /// 调用方获得副本以避免修改缓存；查询失败时不缓存，后续调用仍可重试。
     /// </summary>
     /// <param name="types">输出：风扇类型列表，按索引顺序对应物理风扇</param>
     /// <param name="capabilities">输出：能力位列表，例如是否支持逆转除尘（CleanCreek）</param>
     public static void GetFanType(out List<FanType> types, out List<bool> capabilities) {
-      // 初始化列表
+      lock (fanTypeCacheLock) {
+        if (cachedFanTypes == null) {
+          if (!TryQueryFanType(out types, out capabilities))
+            return;
+          cachedFanTypes = types;
+          cachedFanCapabilities = capabilities;
+        }
+        types = new List<FanType>(cachedFanTypes);
+        capabilities = new List<bool>(cachedFanCapabilities);
+      }
+    }
+
+    private static bool TryQueryFanType(out List<FanType> types, out List<bool> capabilities) {
       types = new List<FanType>();
       capabilities = new List<bool>();
 
-      // 输入 4 字节（全是 0）
       byte[] inputData = new byte[4] { 0, 0, 0, 0 };
-
-      // 调用 WMI: command=0x20008, commandType=44, 输出 128 字节
       byte[] sync = SendOmenBiosWmi(44, inputData, 128, 0x20008);
       if (sync == null || sync.Length == 0)
-        return;
+        return false;
 
-      // 解析风扇类型：前 4 个字节，每字节拆分为两个 4-bit 值
       for (int i = 0; i < 4; i++) {
-        int low = sync[i] & 0x0F;          // 低 4 位
-        int high = (sync[i] & 0xF0) >> 4;  // 高 4 位
+        int low = sync[i] & 0x0F;
+        int high = (sync[i] & 0xF0) >> 4;
         types.Add((FanType)low);
         types.Add((FanType)high);
       }
-      // 移除最后一个多余项
       if (types.Count > 0)
         types.RemoveAt(types.Count - 1);
 
-      // 解析能力位：从 sync[8] 和 sync[9] 读取 16 位，依次对应每个风扇的能力
-      // 注：能力位数量可能多于风扇数量，但通常只取前几个
       for (int bit = 0; bit < 16; bit++) {
         int byteIndex = 8 + (bit / 8);
         if (byteIndex >= sync.Length) break;
         bool hasCapability = ((sync[byteIndex] >> (bit % 8)) & 1) != 0;
         capabilities.Add(hasCapability);
       }
+      return true;
     }
 
     /// <summary>

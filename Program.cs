@@ -118,6 +118,9 @@ namespace OmenSuperHub {
     static int textSize = 40;
     static int countRestore = 0, gpuClock = 0, gpuCoreOverclock = -1, gpuMemoryOverclock = -1, maxFrameRate = -1, graphicsBoostClock = 0;
     static int alreadyRead = 0, alreadyReadCode = 1000;
+    static int driverMaxFrameRate = -1;
+    static volatile bool maxFrameRateConfigRestored = false;
+    static int maxFrameRateQueryStarted;
     static readonly string[] PresetOrder = { "PresetExtreme", "PresetGpuPriority", "PresetLightUse", "PresetCustom1", "PresetCustom2", "PresetCustom3" };
     static string currentPreset = "PresetCustom1", presetCustom1Name = Strings.PresetCustom1, presetCustom2Name = Strings.PresetCustom2, presetCustom3Name = Strings.PresetCustom3;
     static string fanTable = "cool", fanControl = "auto", tempSensitivity = "high", tppPower = "null", iccMax = "null", acLoadline = "null", cpuPower = "null", tgpPower = "on", ppabPower = "on", dState = "normal", autoStart = "off", customIcon = "original", floatingBar = "off", floatingBarLoc = "left", floatingBarScreen = "", omenKey = OmenKeyActions.Default, omenKeyAppPath = "", omenKeyAppName = "", omenKeyShortcut = "", omenKeyPresetCandidates = "", dataLocalize = "off", appLanguage = "zh-CN", autoFanProtect = "on";
@@ -271,7 +274,7 @@ namespace OmenSuperHub {
 
         var t1 = Task.Run(() => {
           //Console.WriteLine($"1.1: {sw.ElapsedMilliseconds}ms");
-          platformSettings = PerformanceControlHelper.GetPlatformSettings(deviceType.ToString(), sku);
+          platformSettings = LoadPlatformSettings(deviceType.ToString(), sku);
           //Console.WriteLine($"1.2: {sw.ElapsedMilliseconds}ms");
 
           if (platformSettings != null) {
@@ -499,15 +502,23 @@ namespace OmenSuperHub {
       return "未知";
     }
 
+    private static readonly Lazy<Task<string>> sharedCpuModel =
+      new Lazy<Task<string>>(() => Task.Run(() => {
+        try {
+          return GetCpuModel();
+        } catch (Exception ex) {
+          Debug.WriteLine($"GetCpuModel shared query failed: {ex}");
+          return "未知";
+        }
+      }), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static Task<string> GetSharedCpuModel() {
+      return sharedCpuModel.Value;
+    }
+
     private static void UpdateStartupHardwareInfoLog() {
       try {
-        string cpuModel;
-        try {
-          cpuModel = GetCpuModel();
-        } catch (Exception ex) {
-          cpuModel = "未知";
-          Debug.WriteLine($"GetCpuModel for startup log failed: {ex}");
-        }
+        string cpuModel = GetSharedCpuModel().GetAwaiter().GetResult();
 
         var gpuNames = GetAllGpuNamesList();
         var entries = new List<KeyValuePair<string, string>> {
@@ -588,14 +599,7 @@ namespace OmenSuperHub {
           return;
         }
 
-        try {
-          maxFrameRate = NvApiWrapper.NVAPI_GetMaxFrameRate();
-        } catch (Exception ex) {
-          maxFrameRate = -1;
-          nvidiaApiAvailable = false;
-          supportHotSwitch = false;
-          Logger.Error($"NVIDIA 增强功能初始化失败，已降级禁用最大帧率和热切换：{ex}");
-        }
+        StartMaxFrameRateQuery();
       } catch (Exception ex) {
         // t3 由 Task.WaitAll 等待：任何 NVIDIA 增强功能异常都不能中断主程序启动。
         nvidiaApiAvailable = false;
@@ -603,6 +607,39 @@ namespace OmenSuperHub {
         maxFrameRate = -1;
         Logger.Error($"NVIDIA 初始化异常已隔离，主程序将继续启动：{ex}");
       }
+    }
+
+    private static void StartMaxFrameRateQuery() {
+      if (Interlocked.Exchange(ref maxFrameRateQueryStarted, 1) != 0)
+        return;
+
+      Task.Run(() => {
+        try {
+          driverMaxFrameRate = NvApiWrapper.NVAPI_GetMaxFrameRate();
+          // 查询先于配置恢复完成时，沿用原行为，将驱动值作为注册表缺省值。
+          if (!maxFrameRateConfigRestored)
+            maxFrameRate = driverMaxFrameRate;
+        } catch (Exception ex) {
+          if (!maxFrameRateConfigRestored)
+            maxFrameRate = -1;
+          nvidiaApiAvailable = false;
+          supportHotSwitch = false;
+          Logger.Error($"NVIDIA 增强功能初始化失败，已降级禁用最大帧率和热切换：{ex}");
+        }
+
+        RefreshMaxFrameRateTrackBarFromDriver();
+      });
+    }
+
+    private static void RefreshMaxFrameRateTrackBarFromDriver() {
+      if (driverMaxFrameRate < 0 || uiContext == null)
+        return;
+
+      uiContext.Post(_ => {
+        // 已恢复的用户设置优先；仅更新“未设置”状态下的滑块显示。
+        if (maxFrameRateTrackBar != null && maxFrameRate < 0 && driverMaxFrameRate >= 0)
+          maxFrameRateTrackBar.Value = FrameRateToIndex(driverMaxFrameRate);
+      }, null);
     }
 
     private static bool ExtractAndPreloadNativeDll(string dllName) {

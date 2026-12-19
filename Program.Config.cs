@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using System.Threading;
+using System.Web.Script.Serialization;
 using Hp.Bridge.Client.SDKs.PerformanceControl.DataStructure;
 using HP.Omen.Core.Common.NVidiaApi;
+using HP.Omen.Core.Common.PowerControl.Enum;
 using HP.Omen.Core.Model.Device.Models;
 using Microsoft.Win32;
 using Microsoft.Win32.TaskScheduler;
@@ -138,6 +142,125 @@ namespace OmenSuperHub {
         System.Threading.Tasks.Task.Delay(2000).ContinueWith(_ => FetchAndCacheDeviceInfo());
     }
 
+    private sealed class PlatformSkuEntry {
+      public string SSID { get; set; }
+      public string Sku { get; set; }
+      public string DefaultSkuCpuPart { get; set; }
+      public string DefaultSkuGpuPart { get; set; }
+      public string DefaultSkuAdapterPart { get; set; }
+      public object GetSkuCpuPart { get; set; }
+      public object GetSkuGpuPart { get; set; }
+      public object GetSkuAdapterPart { get; set; }
+      public bool DistinguishIrAndBoard { get; set; }
+
+      public bool HasDynamicSku {
+        get {
+          return !string.IsNullOrEmpty(DefaultSkuCpuPart) ||
+            !string.IsNullOrEmpty(DefaultSkuGpuPart) ||
+            !string.IsNullOrEmpty(DefaultSkuAdapterPart) ||
+            GetSkuCpuPart != null || GetSkuGpuPart != null || GetSkuAdapterPart != null ||
+            DistinguishIrAndBoard;
+        }
+      }
+    }
+
+    private static readonly object platformSkuEntriesLock = new object();
+    private static List<PlatformSkuEntry> platformSkuEntries;
+
+    static string ReadEmbeddedResourceText(Assembly assembly, string resourceName) {
+      using (var stream = assembly.GetManifestResourceStream(resourceName)) {
+        if (stream == null)
+          throw new FileNotFoundException($"找不到嵌入资源 {resourceName}", resourceName);
+        using (var reader = new StreamReader(stream))
+          return reader.ReadToEnd();
+      }
+    }
+
+    // 与官方 GetPlatformSettings 读取同一份配置，但避免为简单 JSON 初始化整套 Helper 和 JSON.NET。
+    static PlatformSettings LoadPlatformSettings(string platform, string platformSku) {
+      try {
+        string resourceName = "HP.Omen.Core.Common.PowerControl.JSON." + platform +
+          (string.IsNullOrEmpty(platformSku) ? "" : "_" + platformSku) + ".json";
+        Assembly commonAssembly = AppDomain.CurrentDomain.GetAssemblies()
+          .FirstOrDefault(x => x.GetName().Name == "HP.Omen.Core.Common") ??
+          Assembly.Load("HP.Omen.Core.Common");
+        string json = ReadEmbeddedResourceText(commonAssembly, resourceName);
+        return new JavaScriptSerializer().Deserialize<PlatformSettings>(json);
+      } catch (Exception ex) {
+        Logger.Error($"平台设置轻量加载失败，回退官方实现: {ex.Message}");
+        return PerformanceControlHelper.GetPlatformSettings(platform, platformSku);
+      }
+    }
+
+    // 官方列表含有字符串外的 // 注释；JavaScriptSerializer 不支持注释，需先安全移除。
+    static string StripJsonComments(string json) {
+      var result = new StringBuilder(json.Length);
+      bool inString = false;
+      bool escaped = false;
+      for (int i = 0; i < json.Length; i++) {
+        char c = json[i];
+        if (inString) {
+          result.Append(c);
+          if (escaped) escaped = false;
+          else if (c == '\\') escaped = true;
+          else if (c == '"') inString = false;
+          continue;
+        }
+        if (c == '"') {
+          inString = true;
+          result.Append(c);
+        } else if (c == '/' && i + 1 < json.Length && json[i + 1] == '/') {
+          i += 2;
+          while (i < json.Length && json[i] != '\r' && json[i] != '\n') i++;
+          i--;
+        } else if (c == '/' && i + 1 < json.Length && json[i + 1] == '*') {
+          i += 2;
+          while (i + 1 < json.Length && (json[i] != '*' || json[i + 1] != '/')) {
+            if (json[i] == '\r' || json[i] == '\n') result.Append(json[i]);
+            i++;
+          }
+          i++;
+        } else {
+          result.Append(c);
+        }
+      }
+      return result.ToString();
+    }
+
+    static bool TryGetFixedPlatformSku(string ssid, out string fixedSku) {
+      fixedSku = null;
+      lock (platformSkuEntriesLock) {
+        if (platformSkuEntries == null) {
+          string json = ReadEmbeddedResourceText(typeof(DeviceModel).Assembly,
+            "HP.Omen.Core.Model.Device.JSON.PerformancePlatformList.json");
+          platformSkuEntries = new JavaScriptSerializer()
+            .Deserialize<List<PlatformSkuEntry>>(StripJsonComments(json));
+        }
+        var entry = platformSkuEntries.FirstOrDefault(x =>
+          string.Equals(x.SSID, ssid, StringComparison.Ordinal));
+        if (entry == null || entry.HasDynamicSku)
+          return false;
+        fixedSku = entry.Sku;
+        return true;
+      }
+    }
+
+    static string GetPlatformSkuWithFallback(string ssid) {
+      try {
+        string fixedSku;
+        if (TryGetFixedPlatformSku(ssid, out fixedSku)) {
+          // 保持官方 GetPlatformSku 的缓存副作用，供后续性能控制功能使用。
+          PerformanceControlGlobalSettings.LastLoadedJsonSku = fixedSku;
+          PerformanceControlGlobalSettings.LoadedJsonSku = fixedSku;
+          return fixedSku;
+        }
+      } catch (Exception ex) {
+        Logger.Error($"固定 SKU 轻量查询失败，回退官方实现: {ex.Message}");
+      }
+      // 部分机型需按 CPU、GPU、适配器、电源状态等动态生成 SKU，继续使用官方逻辑。
+      return PerformanceControlHelper.GetPlatformSku(isInit: true);
+    }
+
     /// <summary>
     /// 从 DeviceModel 获取设备信息并写入注册表缓存。
     /// </summary>
@@ -148,7 +271,7 @@ namespace OmenSuperHub {
         deviceType = DeviceModel.OmenPlatform.Name;
         supportDojo = DeviceModel.OmenPlatform.Feature.Contains("DojoLighting");
         systemSSID = DeviceModel.ThisSystemID;
-        sku = PerformanceControlHelper.GetPlatformSku(isInit: true);
+        sku = GetPlatformSkuWithFallback(systemSSID);
         SaveDeviceInfoToRegistry();
       } catch (Exception ex) {
         Logger.Error($"FetchAndCacheDeviceInfo 失败: {ex.Message}");
@@ -1029,6 +1152,8 @@ namespace OmenSuperHub {
     /// 不读写注册表，可以在启动恢复和运行时切换预设时复用。
     /// </summary>
     static void ApplyPresetSettings(string presetKey) {
+      // 此后最大帧率以当前预设或注册表配置为准，后台驱动查询不得再覆盖。
+      maxFrameRateConfigRestored = true;
       // 自定义预设特有字段：监控项、温度显示模式等
       if (presetKey == "Restore" || presetKey == "PresetCustom1" || presetKey == "PresetCustom2" || presetKey == "PresetCustom3") {
         if (presetKey == "Restore") {
@@ -1215,7 +1340,9 @@ namespace OmenSuperHub {
             maxFrameRateTrackBar.Value = FrameRateToIndex(maxFrameRate);
             UpdateCheckedState("maxFrameRateGroup", Strings.SetMaxFrameRateSlider);
           } else {
-            maxFrameRateTrackBar.Value = FrameRateToIndex(NvApiWrapper.NVAPI_GetMaxFrameRate());
+            // 驱动值由后台查询提供，避免在配置恢复主线程再次调用 NVAPI。
+            if (driverMaxFrameRate >= 0)
+              maxFrameRateTrackBar.Value = FrameRateToIndex(driverMaxFrameRate);
             UpdateCheckedState("maxFrameRateGroup", Strings.NotSet);
           }
         }
@@ -1404,8 +1531,15 @@ namespace OmenSuperHub {
                 }
                 break;
               case 2:
-                ChangeDBState(true);
                 UpdateCheckedState("DBGroup", Strings.DbNormal);
+                // 正常模式仍确保 NPCF 启用，但外部 pnputil 不再阻塞托盘和配置恢复。
+                System.Threading.Tasks.Task.Run(() => {
+                  try {
+                    ChangeDBState(true);
+                  } catch (Exception ex) {
+                    Logger.Error($"后台恢复 DB 正常状态失败: {ex.Message}");
+                  }
+                });
                 break;
             }
           }

@@ -82,24 +82,49 @@ namespace OmenSuperHub {
       menu.Closing += TrayMenu_Closing;
 
       ToolStripMenuItem sysInfoMenu = new ToolStripMenuItem(Strings.SysInfo);
+      ToolStripMenuItem pawnIOStateMenu = null;
+      ToolStripMenuItem gpuModelMenu = null, gpuPowerLimitsMenu = null;
+      ToolStripMenuItem adapterPowerMenu = null;
+      ToolStripMenuItem cpuModelMenu = null;
+      bool systemInfoBuilt = false;
+
+      Task<Tuple<string, float[]>> gpuInfoTask = null;
+
+      // pawnIOState 同时用于浮窗和监控状态显示，必须在启动阶段初始化，不能依赖菜单展开。
+      Task<string> startupPawnIoStateTask = Task.Run(() => {
+        if (!IsPawnIOInstalled())
+          pawnIOState = Strings.SysPawnIONotInstalled;
+        else
+          pawnIOState = GetPawnIOState();
+        return pawnIOState;
+      });
+
+      void buildSystemInfoItems() {
+        sysInfoMenu.DropDownItems.Clear();
       sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysModelName}: {deviceDisplayName}") { Enabled = false });
       sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysModelValidation}: {Validation(deviceDisplayName)}") { Enabled = false });
       sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysBoardProduct}: {systemSSID}") { Enabled = false });
       // BIOS 版本
       sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysBiosVersion}: {biosVersion}") { Enabled = false });
 
-      ToolStripMenuItem pawnIOStateMenu = null;
       pawnIOStateMenu = new ToolStripMenuItem($"{Strings.SysPawnIOState}: ") { Enabled = false };
       sysInfoMenu.DropDownItems.Add(pawnIOStateMenu);
 
-      // CPU 完整型号
-      string cpuModel = GetCpuModel();
-      sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysCpu}: {cpuModel}") { Enabled = false });
+      // CPU 完整型号与启动硬件日志共享一次查询，异步填充避免阻塞菜单。
+      cpuModelMenu = new ToolStripMenuItem($"{Strings.SysCpu}: --") { Enabled = false };
+      sysInfoMenu.DropDownItems.Add(cpuModelMenu);
+      GetSharedCpuModel().ContinueWith(task => {
+        string cpuModel = task.Result;
+        if (uiContext == null) return;
+        uiContext.Post(_ => {
+          if (cpuModelMenu != null)
+            cpuModelMenu.Text = $"{Strings.SysCpu}: {cpuModel}";
+        }, null);
+      }, TaskContinuationOptions.ExecuteSynchronously);
       if (maxCPUTemp.HasValue) {
         sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem($"{Strings.SysCpuTjMax}: {maxCPUTemp.Value}°C") { Enabled = false });
       }
 
-      ToolStripMenuItem gpuModelMenu = null, gpuPowerLimitsMenu = null;
       if (hasNVIDIAGpu) {
         gpuModelMenu = new ToolStripMenuItem("GPU: ") { Enabled = false };
         sysInfoMenu.DropDownItems.Add(gpuModelMenu);
@@ -108,16 +133,18 @@ namespace OmenSuperHub {
         }
         gpuPowerLimitsMenu = new ToolStripMenuItem($"{Strings.SysNvidiaPower}: --W / --W") { Enabled = false };
         sysInfoMenu.DropDownItems.Add(gpuPowerLimitsMenu);
-        System.Threading.Tasks.Task.Run(() => {
-          string gpuModel = GetGpuModelFromNvidiaSmi();
-          var limits = GetGpuPowerLimits();
+        gpuInfoTask = Task.Run(() =>
+          Tuple.Create(GetGpuModelFromNvidiaSmi(), GetGpuPowerLimits()));
+        gpuInfoTask.ContinueWith(task => {
+          if (task.Status != TaskStatus.RanToCompletion || uiContext == null) return;
+          var info = task.Result;
+          var limits = info.Item2;
           string limitsText = limits[0] == -2f ? "--W / --W" : $"{limits[0]:F0}W / {limits[1]:F0}W";
-          Thread.Sleep(2000);
           uiContext.Post(_ => {
             gpuPowerLimitsMenu.Text = $"{Strings.SysNvidiaPower}: {limitsText}";
-            gpuModelMenu.Text = "GPU: " + gpuModel;
+            gpuModelMenu.Text = "GPU: " + info.Item1;
           }, null);
-        });
+        }, TaskContinuationOptions.ExecuteSynchronously);
       }
       irSensorMenu = new ToolStripMenuItem($"{Strings.SysIRSensor}: --°C") { Enabled = false };
       ambientSensorMenu = new ToolStripMenuItem($"{Strings.SysAmbient}: --°C") { Enabled = false };
@@ -128,23 +155,30 @@ namespace OmenSuperHub {
       sysInfoMenu.DropDownItems.Add(ambientSensorMenu);
       sysInfoMenu.DropDownItems.Add(pchSensorMenu);
       sysInfoMenu.DropDownItems.Add(vrSensorMenu);
-      ToolStripMenuItem adapterPowerMenu = null;
       adapterPowerMenu = new ToolStripMenuItem($"{Strings.SysAdapterPower}: ") { Enabled = false };
       sysInfoMenu.DropDownItems.Add(adapterPowerMenu);
 
-      System.Threading.Tasks.Task.Run(() => {
-        // PawnIO信息
-        if (!IsPawnIOInstalled())
-          pawnIOState = Strings.SysPawnIONotInstalled;
-        else
-          pawnIOState = GetPawnIOState();
-        int adapterPower = GetAdapterPower();
-        Thread.Sleep(2000);
+      startupPawnIoStateTask.ContinueWith(task => {
+        if (task.Status != TaskStatus.RanToCompletion || uiContext == null) return;
         uiContext.Post(_ => {
-          pawnIOStateMenu.Text = $"{Strings.SysPawnIOState}: {pawnIOState}";
-          adapterPowerMenu.Text = $"{Strings.SysAdapterPower}: {adapterPower}W";
+          pawnIOStateMenu.Text = $"{Strings.SysPawnIOState}: {task.Result}";
         }, null);
-      });
+      }, TaskContinuationOptions.ExecuteSynchronously);
+      Task.Run(() => GetAdapterPower()).ContinueWith(task => {
+        if (task.Status != TaskStatus.RanToCompletion || uiContext == null) return;
+        uiContext.Post(_ => {
+          adapterPowerMenu.Text = $"{Strings.SysAdapterPower}: {task.Result}W";
+        }, null);
+      }, TaskContinuationOptions.ExecuteSynchronously);
+
+      }
+
+      sysInfoMenu.DropDownItems.Add(new ToolStripMenuItem("...") { Enabled = false });
+      sysInfoMenu.DropDownOpening += (s, e) => {
+        if (systemInfoBuilt) return;
+        systemInfoBuilt = true;
+        buildSystemInfoItems();
+      };
 
       // 订阅 DropDownOpening 和 DropDownClosed 事件来控制是否更新信息
       sysInfoMenu.DropDownOpening += (s, e) => {
