@@ -265,8 +265,6 @@ namespace OmenSuperHub {
         ts.RootFolder.RegisterTaskDefinition(@"OmenSuperHub_Logon", tdLogon);
         //Console.WriteLine("任务二已创建：用户登录时重启。");
       }
-
-      CleanUpAndRemoveTasks();
     }
 
     static void AutoStartDisable() {
@@ -283,62 +281,6 @@ namespace OmenSuperHub {
           }
         }
       }
-    }
-
-    // 清理旧版自启
-    public static void CleanUpAndRemoveTasks() {
-      // 目标文件夹和文件定义
-      string targetFolder = @"C:\Program Files\OmenSuperHub";
-      string taskName = "Omen Boot";
-      string file1 = @"C:\Windows\SysWOW64\silent.txt";
-      string file2 = @"C:\Windows\SysWOW64\cool.txt";
-
-      // 删除旧版自启留下的目标文件夹。
-      if (Directory.Exists(targetFolder)) {
-        string command = $"rd /s /q \"{targetFolder}\"";
-        var result = ExecuteCommand(command);
-        //Console.WriteLine(result.Output);
-      } else {
-        //Console.WriteLine("旧文件夹不存在");
-      }
-
-      // 删除 file1
-      if (File.Exists(file1)) {
-        string command = $"del /f /q \"{file1}\"";
-        var result = ExecuteCommand(command);
-        //Console.WriteLine($"文件已删除: {file1}");
-        //Console.WriteLine(result.Output);
-      } else {
-        //Console.WriteLine($"文件不存在: {file1}");
-      }
-
-      // 删除 file2
-      if (File.Exists(file2)) {
-        string command = $"del /f /q \"{file2}\"";
-        var result = ExecuteCommand(command);
-        //Console.WriteLine($"文件已删除: {file2}");
-        //Console.WriteLine(result.Output);
-      } else {
-        //Console.WriteLine($"文件不存在: {file2}");
-      }
-
-      // 检查并删除计划任务
-      string taskQueryCommand = $"schtasks /query /tn \"{taskName}\"";
-      var taskQueryResult = ExecuteCommand(taskQueryCommand);
-      if (taskQueryResult.ExitCode == 0) {
-        string deleteTaskCommand = $"schtasks /delete /tn \"{taskName}\" /f";
-        var deleteTaskResult = ExecuteCommand(deleteTaskCommand);
-        //Console.WriteLine("已成功删除计划任务 \"Omen Boot\"。");
-        //Console.WriteLine(deleteTaskResult.Output);
-      } else {
-        //Console.WriteLine($"计划任务 \"{taskName}\" 不存在。");
-      }
-
-      // 从注册表中删除开机自启项
-      string regDeleteCommand = @"reg delete ""HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"" /v ""OmenSuperHub"" /f";
-      var regDeleteResult = ExecuteCommand(regDeleteCommand);
-      //Console.WriteLine("成功取消开机自启");
-      //Console.WriteLine(regDeleteResult.Output);
     }
 
     static void RestoreCPUPower() {
