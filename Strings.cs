@@ -236,6 +236,10 @@
     public static string Unlimited => T("无限制", "無限制", "Unlimited");
 
     public static string IccMaxMenu => T("IccMax", "IccMax", "IccMax");
+    public static string IccMaxTip => T(
+      "💡IccMax是CPU的最大电流限值，选择最大或过高的数值不一定生效。",
+      "💡IccMax是CPU的最大電流限值，選擇最大或過高的數值不一定生效。",
+      "💡 IccMax is the CPU's maximum current limit. Maximum or excessive values may not take effect.");
     public static string IccMaxXtuDetecting => T("正在检测 XTU IccMax...", "正在偵測 XTU IccMax...", "Detecting XTU IccMax...");
     public static string IccMaxXtuUnsupported => T("XTU 不支持修改 Core IccMax", "XTU 不支援修改 Core IccMax", "XTU does not support Core IccMax");
     public static string IccMaxXtuRange => T("XTU 支持：{0} ~ {1} A，步进 {2} A", "XTU 支援：{0} ~ {1} A，步進 {2} A", "XTU supports {0} ~ {1} A, step {2} A");
@@ -405,6 +409,7 @@
     // 灯光控制 — 状态显示
     // ─────────────────────────────────────────────────────────────────────────
     public static string LightingBrightnessStatus => T("亮度", "亮度", "Brightness");
+    public static string LightingHardwareStatus => T("硬件当前状态", "硬體目前狀態", "Current hardware state");
     public static string LightingBacklightStatus => T("键盘背光", "鍵盤背光", "Keyboard Backlight");
     public static string LightingStatusUnknown => T("状态未知", "狀態未知", "Unknown");
     public static string LightingAnimationStatus => T("动画效果", "動畫效果", "Animation");
@@ -420,9 +425,9 @@
     public static string LightingOn => T("开", "開", "On");
     public static string LightingOff => T("关", "關", "Off");
     public static string LightingUnset => T("不设置", "不設定", "Do not configure");
-    public static string LightingUnsetTip => T("默认不设置。勾选后，启动和休眠恢复不会应用已保存灯效；设置灯效（关灯除外）会自动取消勾选。",
-        "預設不設定。勾選後，啟動和休眠恢復不會套用已儲存燈效；設定燈效（關燈除外）會自動取消勾選。",
-        "Default: do not configure. When checked, saved lighting is not restored at startup or resume. Applying lighting except Off clears this option.");
+    public static string LightingUnsetTip => T("默认不设置。勾选后，启动和休眠恢复不会应用已保存灯效；设置任何灯效或关灯都会自动取消勾选。",
+        "預設不設定。勾選後，啟動和休眠恢復不會套用已儲存燈效；設定任何燈效或關燈都會自動取消勾選。",
+        "Default: do not configure. When checked, saved lighting is not restored at startup or resume. Applying any lighting setting, including Off, clears this option.");
     public static string LightingRestoreHint => T("💡 勾选“不设置”后，启动和休眠恢复不会应用已保存灯效。",
         "💡 勾選「不設定」後，啟動和休眠恢復不會套用已儲存燈效。",
         "💡 When Do not configure is checked, saved lighting is not restored at startup or resume.");
@@ -677,6 +682,10 @@
     // CPU 降电压
     // ─────────────────────────────────────────────────────────────────────────
     public static string CpuVoltageMenu => T("CPU降电压", "CPU降電壓", "CPU Undervolt");
+    public static string CpuVoltageMenuTip => T(
+      "💡降电压可能导致系统不稳定，请从小幅度开始，确认稳定后再继续。",
+      "💡降電壓可能導致系統不穩定，請從小幅度開始，確認穩定後再繼續。",
+      "💡 Undervolting may cause system instability. Start with a small offset and continue only after confirming stability.");
     public static string CpuVoltageCoreMenu => T("Core 电压", "Core 電壓", "Core Voltage");
     public static string CpuVoltageCacheMenu => T("Cache 电压", "Cache 電壓", "Cache Voltage");
     public static string CpuVoltageTip => T(

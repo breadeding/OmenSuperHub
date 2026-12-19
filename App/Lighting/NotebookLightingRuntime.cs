@@ -13,6 +13,7 @@ namespace OmenSuperHub.App.Lighting
         private readonly LightingProfileStore store;
         private readonly SerialLightingQueue lightingQueue = new SerialLightingQueue();
         private readonly IZoneLightingHardware zoneHardwareOverride;
+        private readonly IPerKeyHardware perKeyHardwareOverride;
         private readonly Func<IAudioLightingSink, AudioLightingSettings, IAudioLightingRunner> audioRunnerFactory;
         private PerKeyLightingAdapter adapter;
         private ZoneLightingAdapter zoneAdapter;
@@ -45,8 +46,16 @@ namespace OmenSuperHub.App.Lighting
 
         internal NotebookLightingRuntime(IZoneLightingHardware zoneHardwareOverride, string profileRoot,
             Func<IAudioLightingSink, AudioLightingSettings, IAudioLightingRunner> audioRunnerFactory)
+            : this(zoneHardwareOverride, profileRoot, audioRunnerFactory, null)
+        {
+        }
+
+        internal NotebookLightingRuntime(IZoneLightingHardware zoneHardwareOverride, string profileRoot,
+            Func<IAudioLightingSink, AudioLightingSettings, IAudioLightingRunner> audioRunnerFactory,
+            IPerKeyHardware perKeyHardwareOverride)
         {
             this.zoneHardwareOverride = zoneHardwareOverride;
+            this.perKeyHardwareOverride = perKeyHardwareOverride;
             this.audioRunnerFactory = audioRunnerFactory ??
                 ((sink, settings) => new WasapiAudioLightingRunner(sink, settings));
             store = new LightingProfileStore(profileRoot);
@@ -185,7 +194,7 @@ namespace OmenSuperHub.App.Lighting
                     NormalizeProfile();
 
                     if (IsPerKeySupported)
-                        adapter = new PerKeyLightingAdapter(new McuPerKeyHardware(Device.PerKeyEndpoints), Layout, lightingQueue);
+                        adapter = new PerKeyLightingAdapter(perKeyHardwareOverride ?? new McuPerKeyHardware(Device.PerKeyEndpoints), Layout, lightingQueue);
                     if (IsZoneKeyboardSupported || IsLightBarSupported)
                     {
                         IZoneLightingHardware zoneHardware = zoneHardwareOverride ?? (IZoneLightingHardware)new WmiZoneLightingHardware();
@@ -397,9 +406,24 @@ namespace OmenSuperHub.App.Lighting
             LightingResult access = EnsurePerKeyWritable();
             if (!access.Success)
                 return access;
+            if (brightness < 0 || brightness > 100)
+                return LightingResult.Fail("逐键键盘亮度必须为 0～100。");
             Profile.Keyboard.ActiveControl = KeyboardControlKind.PerKey;
             Profile.Keyboard.Brightness = brightness;
-            LightingResult result = await adapter.SetBrightnessAsync(brightness).ConfigureAwait(false);
+            if (brightness == 0)
+                return await SetOffAsync().ConfigureAwait(false);
+
+            LightingResult result;
+            if (Profile.Keyboard.Mode == LightingMode.Off)
+            {
+                // 从关闭状态调亮时，点击与重启都恢复同一份静态颜色，避免只点亮当前硬件残留灯效。
+                Profile.Keyboard.Mode = LightingMode.Static;
+                result = await ApplyPerKeyProfileAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                result = await adapter.SetBrightnessAsync(brightness).ConfigureAwait(false);
+            }
             return await SaveAfterApply(result, true).ConfigureAwait(false);
         }
 
@@ -412,7 +436,7 @@ namespace OmenSuperHub.App.Lighting
             Profile.Keyboard.ActiveControl = KeyboardControlKind.PerKey;
             Profile.Keyboard.Mode = LightingMode.Off;
             LightingResult result = await adapter.SetOffAsync().ConfigureAwait(false);
-            return await SaveAfterApply(result, true, false).ConfigureAwait(false);
+            return await SaveAfterApply(result, true).ConfigureAwait(false);
         }
 
         public ZoneLightingProtocol GetZoneProtocol(ZoneLightingTarget target)
@@ -423,6 +447,11 @@ namespace OmenSuperHub.App.Lighting
         public int GetZoneBrightness(ZoneLightingTarget target)
         {
             return target == ZoneLightingTarget.LightBar ? Profile.LightBar.Brightness : Profile.Keyboard.ZoneBrightness;
+        }
+
+        public static bool ShouldCheckNormalBacklightOption(bool lightingUnset, int savedBrightness, int optionValue)
+        {
+            return !lightingUnset && savedBrightness == optionValue && (optionValue == 100 || optionValue == 228);
         }
 
         public static string FormatNormalBacklightStatus(int rawValue)
@@ -500,9 +529,25 @@ namespace OmenSuperHub.App.Lighting
                 Profile.Keyboard.ZoneBrightness = brightness;
                 Profile.Keyboard.ActiveControl = KeyboardControlKind.Zone;
             }
-            LightingResult result = await zoneAdapter.SetBrightnessAsync(target, GetZoneProtocol(target), brightness).ConfigureAwait(false);
-            bool isExplicitNormalOff = normalBacklight && brightness == 100;
-            return await SaveAfterApply(result, true, !isExplicitNormalOff).ConfigureAwait(false);
+
+            LightingResult result;
+            if (!normalBacklight && brightness == 0)
+            {
+                SetZoneMode(target, LightingMode.Off);
+                result = await zoneAdapter.SetOffAsync(target, GetZoneProtocol(target)).ConfigureAwait(false);
+            }
+            else if (!normalBacklight &&
+                (target == ZoneLightingTarget.LightBar ? Profile.LightBar.Mode : Profile.Keyboard.Mode) == LightingMode.Off)
+            {
+                // 从关闭状态调亮时，立即应用并在重启后恢复同一份静态灯效。
+                SetZoneMode(target, LightingMode.Static);
+                result = await ApplyZoneProfileAsync(target).ConfigureAwait(false);
+            }
+            else
+            {
+                result = await zoneAdapter.SetBrightnessAsync(target, GetZoneProtocol(target), brightness).ConfigureAwait(false);
+            }
+            return await SaveAfterApply(result, true).ConfigureAwait(false);
         }
 
         public async Task<LightingResult> SetZoneOffAsync(ZoneLightingTarget target)
@@ -514,24 +559,22 @@ namespace OmenSuperHub.App.Lighting
                 await StopAudioRunnerAsync().ConfigureAwait(false);
             SetZoneMode(target, LightingMode.Off);
             LightingResult result = await zoneAdapter.SetOffAsync(target, GetZoneProtocol(target)).ConfigureAwait(false);
-            return await SaveAfterApply(result, true, false).ConfigureAwait(false);
+            return await SaveAfterApply(result, true).ConfigureAwait(false);
         }
 
         public async Task<ZoneLightingState> RefreshZoneKeyboardStateAsync()
         {
             if (!IsZoneKeyboardSupported || zoneAdapter == null)
                 return null;
-            ZoneLightingStateResult refreshed = await zoneAdapter.ReadKeyboardStateAsync().ConfigureAwait(false);
+            ZoneLightingStateResult refreshed = await zoneAdapter.ReadKeyboardStateAsync(GetZoneProtocol(ZoneLightingTarget.Keyboard)).ConfigureAwait(false);
             if (refreshed.Result == null || !refreshed.Result.Success || refreshed.State == null)
             {
                 if (refreshed.Result != null)
                     Logger.Info("[WARN] " + refreshed.Result.Message);
                 return null;
             }
-            if (refreshed.State.Brightness >= 0)
-                Profile.Keyboard.ZoneBrightness = refreshed.State.Brightness;
-            if (refreshed.State.ZoneColors != null && refreshed.State.ZoneColors.Count == 4)
-                Profile.Keyboard.ZoneColors = NormalizeZoneColors(refreshed.State.ZoneColors);
+            // 硬件状态只用于状态显示。保存的 Profile 是启动恢复与用户选项的唯一来源，
+            // 不能被 BIOS/HID 当前值覆盖，否则下一次应用会把混合状态重新保存。
             return refreshed.State;
         }
 
@@ -677,8 +720,17 @@ namespace OmenSuperHub.App.Lighting
 
         private async Task<LightingResult> ApplyZoneProfileAsync(ZoneLightingTarget target)
         {
-            LightingMode mode = target == ZoneLightingTarget.LightBar ? Profile.LightBar.Mode : Profile.Keyboard.Mode;
             ZoneLightingProtocol protocol = GetZoneProtocol(target);
+            // 普通白色背光只有原始开/关命令。手动操作使用 SetBrightness；
+            // 恢复也必须走同一路径，不能误发 Basic 四区颜色表（该路径不会设置背光开关）。
+            if (target == ZoneLightingTarget.Keyboard && KeyboardKind == NotebookKeyboardKind.Normal)
+            {
+                if (audioZoneTarget == target)
+                    await StopAudioRunnerAsync().ConfigureAwait(false);
+                return await zoneAdapter.SetBrightnessAsync(target, protocol, GetZoneBrightness(target)).ConfigureAwait(false);
+            }
+
+            LightingMode mode = target == ZoneLightingTarget.LightBar ? Profile.LightBar.Mode : Profile.Keyboard.Mode;
             switch (mode)
             {
                 case LightingMode.Static:

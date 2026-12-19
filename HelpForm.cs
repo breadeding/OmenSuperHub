@@ -89,7 +89,6 @@ namespace OmenSuperHub {
       AppThemePalette palette = AppTheme.Palette;
       string textColor = ColorTranslator.ToHtml(palette.Text);
       string backgroundColor = ColorTranslator.ToHtml(palette.Window);
-      string surfaceColor = ColorTranslator.ToHtml(palette.Surface);
       string headingColor = ColorTranslator.ToHtml(palette.IsDark ? palette.Text : Color.FromArgb(44, 62, 80));
       string accentColor = ColorTranslator.ToHtml(palette.Accent);
       string borderColor = ColorTranslator.ToHtml(palette.Border);
@@ -122,7 +121,7 @@ namespace OmenSuperHub {
     }}
     .update-list {{
         padding: 0 16px;
-        background-color: {surfaceColor};
+        background-color: {backgroundColor};
     }}
     .update-list p {{
         font-size: 1.1em;
@@ -160,16 +159,14 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} 更新说明</h2>
 <div class='update-list'>
 <p><strong>新增：</strong></p>
-<li>✨ 新增CPU降电压：支持BIOS与XTU路径，XTU可独立设置Core/Cache</li>
-<li>✨ Intel平台新增XTU IccMax控制，其他平台保留WMI路径</li>
-<li>✨ 新增日志大小限制与滚动备份，启动时自动更新机型及硬件信息头</li>
+<li>✨ 新增统一灯效控制，支持分区/单键 RGB、多种动画效果及音频脉冲</li>
+<li>✨ 新增颜色模式，支持浅色、深色和跟随系统（默认）<a href='https://github.com/breadeding/OmenSuperHub/issues/79'> (#79)</a></li>
 <p><strong>优化：</strong></p>
-<li>⚡ 托盘滚轮切换预设改用Raw Input，移除全局鼠标钩子<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
+<li>⚡ 优化启动流程，缩短启动关键路径并并行初始化硬件监控</li>
+<li>⚡ 移除过时的旧版清理逻辑</li>
 <p><strong>修复：</strong></p>
-<li>🐛 修复托盘滑块越界导致的崩溃<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
-<li>🐛 修复Windows 26300下DB解锁失败<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
-<li>🐛 修复除尘停止后风扇可能未恢复正转的问题</li>
-<li>🐛 修复NvidiaApi.dll加载失败导致启动中断的问题；失败时仅禁用最大帧率和热切换</li>
+<li>🐛 修复跨会话实例冲突，改进登录及 RDP 场景下的单实例处理<a href='https://github.com/breadeding/OmenSuperHub/issues/110'> (#110)</a></li>
+<li>🐛 修复硬件监控启动时序，避免启动阶段状态不同步</li>
 </div>
 
 <p>本项目已开源至 Github：<a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>
@@ -233,16 +230,14 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} 更新說明</h2>
 <div class='update-list'>
 <p><strong>新增：</strong></p>
-<li>✨ 新增CPU降電壓：支援BIOS與XTU路徑，XTU可獨立設定Core/Cache</li>
-<li>✨ Intel平台新增XTU IccMax控制，其他平台保留WMI路徑</li>
-<li>✨ 新增日誌大小限制與循環備份，啟動時自動更新機型及硬體資訊標頭</li>
+<li>✨ 新增統一燈效控制，支援分割區/單鍵 RGB、多種動畫效果及音頻脈衝</li>
+<li>✨ 新增顏色模式，支援淺色、深色和跟隨系統（預設）<a href='https://github.com/breadeding/OmenSuperHub/issues/79'> (#79)</a></li>
 <p><strong>優化：</strong></p>
-<li>⚡ 托盤滾輪切換預設改用Raw Input，移除全域滑鼠鉤子<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
+<li>⚡ 最佳化啟動流程，縮短啟動關鍵路徑並平行初始化硬體監控</li>
+<li>⚡ 移除過時的舊版清理邏輯</li>
 <p><strong>修復：</strong></p>
-<li>🐛 修復托盤滑桿越界導致的當機<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
-<li>🐛 修復Windows 26300下DB解鎖失敗<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
-<li>🐛 修復除塵停止後風扇可能未恢復正轉的問題</li>
-<li>🐛 修復NvidiaApi.dll載入失敗導致啟動中斷的問題；失敗時僅停用最大幀率與熱切換</li>
+<li>🐛 修復跨工作階段實例衝突，改善登入及 RDP 情境下的單實例處理<a href='https://github.com/breadeding/OmenSuperHub/issues/110'> (#110)</a></li>
+<li>🐛 修復硬體監控啟動時序，避免啟動階段狀態不同步</li>
 </div>
 
 <p>本專案已開源至 Github：<a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>
@@ -306,16 +301,14 @@ namespace OmenSuperHub {
 <h2>📦 OmenSuperHub v{Assembly.GetExecutingAssembly().GetName().Version} Changelog</h2>
 <div class='update-list'>
 <p><strong>New Features:</strong></p>
-<li>✨ Added CPU undervolting with BIOS and XTU paths, with independent Core/Cache control via XTU</li>
-<li>✨ Added XTU IccMax control on Intel platforms while retaining the WMI path on other platforms</li>
-<li>✨ Added log size limits and rotating backups, plus a startup header that refreshes system and hardware details</li>
+<li>✨ Added unified lighting controls with zone/per-key RGB, multiple animations, and audio pulse effects</li>
+<li>✨ Added Light, Dark, and Follow System (default) color modes<a href='https://github.com/breadeding/OmenSuperHub/issues/79'> (#79)</a></li>
 <p><strong>Improvements:</strong></p>
-<li>⚡ Tray-wheel preset switching now uses Raw Input instead of a global mouse hook<a href='https://github.com/breadeding/OmenSuperHub/issues/82'> (#82)</a></li>
+<li>⚡ Shortened the startup critical path and overlapped hardware monitor initialization</li>
+<li>⚡ Removed obsolete legacy cleanup logic</li>
 <p><strong>Fixes:</strong></p>
-<li>🐛 Fixed crashes caused by out-of-range tray slider values<a href='https://github.com/breadeding/OmenSuperHub/pull/97'> (#97)</a></li>
-<li>🐛 Fixed DB unlock failures on Windows build 26300<a href='https://github.com/breadeding/OmenSuperHub/issues/111'> (#111)</a></li>
-<li>🐛 Fixed fans potentially failing to return to forward rotation after cleaning stops</li>
-<li>🐛 Fixed NvidiaApi.dll load failures blocking startup; only Max Frame Rate and Hot Switch are now disabled on failure</li>
+<li>🐛 Fixed cross-session instance conflicts, improving single-instance behavior for sign-in and RDP scenarios<a href='https://github.com/breadeding/OmenSuperHub/issues/110'> (#110)</a></li>
+<li>🐛 Fixed hardware monitor startup synchronization</li>
 </div>
 
 <p>This project is open-source on Github: <a href='https://github.com/breadeding/OmenSuperHub'>https://github.com/breadeding/OmenSuperHub</a></p>

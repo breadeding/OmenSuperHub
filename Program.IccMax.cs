@@ -29,6 +29,8 @@ namespace OmenSuperHub {
 
       // 非 Intel 平台：保留原有 BIOS WMI 实现。
       ToolStripMenuItem menu = new ToolStripMenuItem(Strings.IccMaxMenu);
+      menu.DropDownItems.Add(new ToolStripMenuItem(Strings.IccMaxTip) { Enabled = false });
+      menu.DropDownItems.Add(new ToolStripSeparator());
       menu.DropDownItems.Add(CreateMenuItem(Strings.NotSet, "iccMaxGroup", (s, e) => {
         iccMax = "null";
         SaveConfig("IccMax");
@@ -56,6 +58,8 @@ namespace OmenSuperHub {
 
       iccMaxStatusItem = new ToolStripMenuItem(Strings.IccMaxXtuDetecting) { Enabled = false };
       iccMaxCurrentItem = new ToolStripMenuItem(Strings.IccMaxCurrent + " --") { Enabled = false };
+      iccMaxMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.IccMaxTip) { Enabled = false });
+      iccMaxMenu.DropDownItems.Add(new ToolStripSeparator());
       iccMaxMenu.DropDownItems.Add(iccMaxStatusItem);
       iccMaxMenu.DropDownItems.Add(iccMaxCurrentItem);
       iccMaxMenu.DropDownItems.Add(new ToolStripSeparator());

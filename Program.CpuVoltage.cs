@@ -44,6 +44,8 @@ namespace OmenSuperHub {
       cpuVoltageBackendItem = new ToolStripMenuItem("") { Enabled = false };
       cpuVoltageCoreCurrentItem = new ToolStripMenuItem("") { Enabled = false };
       cpuVoltageCacheCurrentItem = new ToolStripMenuItem("") { Enabled = false };
+      cpuVoltageMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.CpuVoltageMenuTip) { Enabled = false });
+      cpuVoltageMenu.DropDownItems.Add(new ToolStripSeparator());
       cpuVoltageMenu.DropDownItems.Add(cpuVoltageStatusItem);
       cpuVoltageMenu.DropDownItems.Add(cpuVoltageBackendItem);
       cpuVoltageMenu.DropDownItems.Add(new ToolStripSeparator());

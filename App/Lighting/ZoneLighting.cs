@@ -24,7 +24,7 @@ namespace OmenSuperHub.App.Lighting
 
     internal interface IZoneLightingHardware
     {
-        ZoneLightingState ReadKeyboardState();
+        ZoneLightingState ReadKeyboardState(ZoneLightingProtocol protocol);
         bool SetStatic(ZoneLightingTarget target, ZoneLightingProtocol protocol, IList<RgbColor> colors, int brightness);
         bool SetAnimation(ZoneLightingTarget target, ZoneLightingProtocol protocol, LightingEffectProfile effect, int brightness);
         bool SetAudioLevel(ZoneLightingTarget target, ZoneLightingProtocol protocol, LightingEffectProfile effect,
@@ -36,16 +36,31 @@ namespace OmenSuperHub.App.Lighting
     {
         private const uint WmiCommandId = 131081; // 0x20009
 
-        public ZoneLightingState ReadKeyboardState()
+        private readonly Func<uint, byte[], int, bool, byte[]> read;
+
+        public WmiZoneLightingHardware()
+            : this(Send)
+        {
+        }
+
+        internal WmiZoneLightingHardware(Func<uint, byte[], int, bool, byte[]> read)
+        {
+            this.read = read ?? throw new ArgumentNullException("read");
+        }
+
+        public ZoneLightingState ReadKeyboardState(ZoneLightingProtocol protocol)
         {
             var state = new ZoneLightingState();
-            byte[] colorReport = Send(2, new byte[] { 0 }, 128, false);
+            byte[] colorReport = read(2, new byte[] { 0 }, 128, false);
             if (colorReport != null && colorReport.Length >= 37)
                 state.ZoneColors = BasicFourZoneProtocol.ParseStaticColors(colorReport).ToList();
-            byte[] brightnessReport = Send(4, new byte[] { 0 }, 128, false);
+            byte[] brightnessReport = read(4, new byte[] { 0 }, 128, false);
             if (brightnessReport != null && brightnessReport.Length > 0)
                 state.Brightness = brightnessReport[0];
-            byte[] animationReport = Send(12, new byte[4], 4, false);
+            // 0x0C 是 FourZoneAni 的动画状态查询；Normal 和 Basic 单区/四区 BIOS 不提供该命令。
+            byte[] animationReport = protocol == ZoneLightingProtocol.Dojo
+                ? read(12, new byte[4], 4, false)
+                : null;
             if (animationReport != null && animationReport.Length > 0)
                 state.AnimationEffect = animationReport[0];
             if (colorReport == null && brightnessReport == null && animationReport == null)
@@ -200,7 +215,7 @@ namespace OmenSuperHub.App.Lighting
             this.endpointPresent = endpointPresent ?? throw new ArgumentNullException("endpointPresent");
         }
 
-        public ZoneLightingState ReadKeyboardState()
+        public ZoneLightingState ReadKeyboardState(ZoneLightingProtocol protocol)
         {
             return null;
         }
@@ -453,8 +468,8 @@ namespace OmenSuperHub.App.Lighting
             return protocol == ZoneLightingProtocol.DojoMcu ? mcu : wmi;
         }
 
-        public ZoneLightingState ReadKeyboardState()
-        { return mcuStateOnly ? null : wmi.ReadKeyboardState(); }
+        public ZoneLightingState ReadKeyboardState(ZoneLightingProtocol protocol)
+        { return mcuStateOnly ? null : wmi.ReadKeyboardState(protocol); }
         public bool SetStatic(ZoneLightingTarget target, ZoneLightingProtocol protocol, IList<RgbColor> colors, int brightness)
         { return Select(protocol).SetStatic(target, protocol, colors, brightness); }
         public bool SetAnimation(ZoneLightingTarget target, ZoneLightingProtocol protocol, LightingEffectProfile effect, int brightness)
@@ -515,12 +530,12 @@ namespace OmenSuperHub.App.Lighting
             this.ownsQueue = ownsQueue;
         }
 
-        public async Task<ZoneLightingStateResult> ReadKeyboardStateAsync()
+        public async Task<ZoneLightingStateResult> ReadKeyboardStateAsync(ZoneLightingProtocol protocol)
         {
             ZoneLightingState state = null;
             LightingResult result = await Run(() =>
             {
-                state = hardware.ReadKeyboardState();
+                state = hardware.ReadKeyboardState(protocol);
                 return true;
             }, "四分区状态已刷新。").ConfigureAwait(false);
             return new ZoneLightingStateResult { State = state, Result = result };

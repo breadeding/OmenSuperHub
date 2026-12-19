@@ -955,26 +955,44 @@ namespace OmenSuperHub {
         NotebookLightingRuntime lightingRuntime = NotebookLightingRuntime.Current;
         bool lightingRuntimeReady = lightingRuntime.Initialize(deviceType.ToString(), systemSSID, cycleNumber.ToString(),
           true, supportLightbar, kbType == NbKeyboardLightingType.RgbPerKey, (int)kbType);
-        if (lightingRuntimeReady && kbType == NbKeyboardLightingType.RgbPerKey && !lightingRuntime.IsPerKeySupported)
-          Task.Run(() => lightingRuntime.InitializeDynamicPerKeyAsync());
+        Task<LightingResult> lightingStartupRestore = null;
         if (lightingRuntimeReady) {
-          Task.Run(async () => {
+          lightingStartupRestore = Task.Run(async () => {
+            if (kbType == NbKeyboardLightingType.RgbPerKey && !lightingRuntime.IsPerKeySupported) {
+              LightingResult dynamicResult = await lightingRuntime.InitializeDynamicPerKeyAsync();
+              if (!dynamicResult.Success && !dynamicResult.Cancelled)
+                Logger.Info("[WARN] 通用逐键初始化：" + dynamicResult.Message);
+            }
             if (lightingRuntime.IsPerKeySupported && lightingRuntime.Device.SupportsKeyboardLanguage) {
               LightingResult languageResult = await lightingRuntime.InitializeKeyboardLanguageAsync();
               if (!languageResult.Success && !languageResult.Cancelled)
                 Logger.Info("[WARN] 键盘语言布局初始化：" + languageResult.Message);
             }
             return await lightingRuntime.RestoreOnStartupAsync();
-          }).ContinueWith(t => {
+          });
+          lightingStartupRestore.ContinueWith(t => {
             LightingResult result = t.Status == TaskStatus.RanToCompletion ? t.Result : LightingResult.Fail("启动恢复异常。");
             if (!result.Success && !result.Cancelled)
               Logger.Info("[WARN] 笔记本灯效启动恢复：" + result.Message);
           });
         }
         byte brightness = lightingRuntimeReady ? (byte)Math.Min(255, lightingRuntime.GetZoneBrightness(ZoneLightingTarget.Keyboard)) : (byte)0;
-        RgbColor[] colors = lightingRuntimeReady ? lightingRuntime.GetZoneColors(ZoneLightingTarget.Keyboard).ToArray() : null;
         ToolStripMenuItem lightingControlMenu = new ToolStripMenuItem(Strings.LightingControl);
         ToolStripMenuItem brightnessItem = null;
+        ToolStripMenuItem normalOnItem = null, normalOffItem = null;
+        void UpdateNormalSwitchChecks() {
+          if (kbType != NbKeyboardLightingType.Normal || !lightingRuntimeReady) return;
+          int savedBrightness = lightingRuntime.GetZoneBrightness(ZoneLightingTarget.Keyboard);
+          bool unset = lightingRuntime.IsLightingUnset;
+          if (normalOnItem != null) normalOnItem.Checked = NotebookLightingRuntime.ShouldCheckNormalBacklightOption(unset, savedBrightness, 228);
+          if (normalOffItem != null) normalOffItem.Checked = NotebookLightingRuntime.ShouldCheckNormalBacklightOption(unset, savedBrightness, 100);
+        }
+        string FormatHardwareBrightness(int value) {
+          string text = kbType == NbKeyboardLightingType.Normal
+            ? NotebookLightingRuntime.FormatNormalBacklightStatus(value)
+            : $"{Strings.LightingBrightnessStatus}: {(value >= 0 ? value + "%" : Strings.LightingStatusUnknown)}";
+          return Strings.LightingHardwareStatus + " · " + text;
+        }
         if (lightingRuntimeReady) {
           lightingControlMenu.DropDownItems.Add(new ToolStripMenuItem(Strings.LightingRestoreHint) { Enabled = false });
           ToolStripMenuItem lightingUnsetItem = new ToolStripMenuItem(Strings.LightingUnset) {
@@ -986,7 +1004,11 @@ namespace OmenSuperHub {
               lightingRuntime.SetLightingUnset(!lightingRuntime.IsLightingUnset)));
           };
           lightingRuntime.LightingUnsetChanged += (sender, args) => {
-            Action update = () => lightingUnsetItem.Checked = lightingRuntime.IsLightingUnset;
+            Action update = () => {
+              bool unset = lightingRuntime.IsLightingUnset;
+              lightingUnsetItem.Checked = unset;
+              UpdateNormalSwitchChecks();
+            };
             if (menu.IsDisposed) return;
             if (menu.InvokeRequired) menu.BeginInvoke(update);
             else update();
@@ -1003,20 +1025,24 @@ namespace OmenSuperHub {
           AddLightingUI(kbMenu, LightingDevice.Keyboard, true);
           lightingControlMenu.DropDownItems.Add(kbMenu);
         } else if (lightingRuntimeReady && lightingRuntime.KeyboardKind == NotebookKeyboardKind.Normal) {
-          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOn, "lightSwitch", async (s1, e1) => {
+          normalOnItem = CreateMenuItem(Strings.LightingOn, "lightSwitch", async (s1, e1) => {
             bool success = await RunLightingCommandAsync(() => lightingRuntime.SetZoneBrightnessAsync(ZoneLightingTarget.Keyboard, 228));
+            UpdateNormalSwitchChecks();
             if (success) {
               brightness = 228;
-              if (brightnessItem != null) brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(228);
+              if (brightnessItem != null) brightnessItem.Text = FormatHardwareBrightness(228);
             }
-          }, brightness == 228));
-          lightingControlMenu.DropDownItems.Add(CreateMenuItem(Strings.LightingOff, "lightSwitch", async (s1, e1) => {
+          }, NotebookLightingRuntime.ShouldCheckNormalBacklightOption(lightingRuntime.IsLightingUnset, brightness, 228));
+          lightingControlMenu.DropDownItems.Add(normalOnItem);
+          normalOffItem = CreateMenuItem(Strings.LightingOff, "lightSwitch", async (s1, e1) => {
             bool success = await RunLightingCommandAsync(() => lightingRuntime.SetZoneBrightnessAsync(ZoneLightingTarget.Keyboard, 100));
+            UpdateNormalSwitchChecks();
             if (success) {
               brightness = 100;
-              if (brightnessItem != null) brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(100);
+              if (brightnessItem != null) brightnessItem.Text = FormatHardwareBrightness(100);
             }
-          }, brightness == 100));
+          }, NotebookLightingRuntime.ShouldCheckNormalBacklightOption(lightingRuntime.IsLightingUnset, brightness, 100));
+          lightingControlMenu.DropDownItems.Add(normalOffItem);
         }
 
         // ---------- 灯条 ----------
@@ -1037,37 +1063,36 @@ namespace OmenSuperHub {
         // ---------- 状态显示 ----------
         lightingControlMenu.DropDownItems.Add(new ToolStripSeparator());
 
-        brightnessItem = new ToolStripMenuItem(kbType == NbKeyboardLightingType.Normal
-          ? NotebookLightingRuntime.FormatNormalBacklightStatus(-1)
-          : $"{Strings.LightingBrightnessStatus}: {brightness}%") { Enabled = false };
+        brightnessItem = new ToolStripMenuItem(FormatHardwareBrightness(-1)) { Enabled = false };
         lightingControlMenu.DropDownItems.Add(brightnessItem);
 
         ToolStripMenuItem animationItem = null;
         if (supportAni) {
-          int currentAnimation = lightingRuntimeReady ? lightingRuntime.GetZoneAnimation(ZoneLightingTarget.Keyboard).Effect : -1;
-          animationItem = new ToolStripMenuItem($"{Strings.LightingAnimationStatus}: {(currentAnimation != -1 ? "ID " + currentAnimation : Strings.LightingAnimationNone)}") { Enabled = false };
+          animationItem = new ToolStripMenuItem($"{Strings.LightingHardwareStatus} · {Strings.LightingAnimationStatus}: {Strings.LightingStatusUnknown}") { Enabled = false };
           lightingControlMenu.DropDownItems.Add(animationItem);
         }
 
         ToolStripMenuItem zone1Item = null, zone2Item = null, zone3Item = null, zone4Item = null;
         ToolStripMenuItem singleZoneItem = null;
+        string FormatHardwareZone(int zone, RgbColor? color) {
+          string label = kbType == NbKeyboardLightingType.OneZoneWithNumpad || kbType == NbKeyboardLightingType.OneZoneWithoutNumpad
+            ? Strings.LightingSingleZoneColor : Strings.LightingZoneTag + (zone + 1);
+          string value = !color.HasValue ? Strings.LightingStatusUnknown : $"RGB({color.Value.R},{color.Value.G},{color.Value.B})";
+          return $"{Strings.LightingHardwareStatus} · {label}: {value}";
+        }
 
         if (kbType == NbKeyboardLightingType.FourZoneWithNumpad || kbType == NbKeyboardLightingType.FourZoneWithoutNumpad) {
-          if (colors != null && colors.Length == 4) {
-            zone1Item = new ToolStripMenuItem($"{Strings.LightingZoneTag}1: RGB({colors[0].R},{colors[0].G},{colors[0].B})") { Enabled = false };
-            zone2Item = new ToolStripMenuItem($"{Strings.LightingZoneTag}2: RGB({colors[1].R},{colors[1].G},{colors[1].B})") { Enabled = false };
-            zone3Item = new ToolStripMenuItem($"{Strings.LightingZoneTag}3: RGB({colors[2].R},{colors[2].G},{colors[2].B})") { Enabled = false };
-            zone4Item = new ToolStripMenuItem($"{Strings.LightingZoneTag}4: RGB({colors[3].R},{colors[3].G},{colors[3].B})") { Enabled = false };
-            lightingControlMenu.DropDownItems.Add(zone1Item);
-            lightingControlMenu.DropDownItems.Add(zone2Item);
-            lightingControlMenu.DropDownItems.Add(zone3Item);
-            lightingControlMenu.DropDownItems.Add(zone4Item);
-          }
+          zone1Item = new ToolStripMenuItem(FormatHardwareZone(0, null)) { Enabled = false };
+          zone2Item = new ToolStripMenuItem(FormatHardwareZone(1, null)) { Enabled = false };
+          zone3Item = new ToolStripMenuItem(FormatHardwareZone(2, null)) { Enabled = false };
+          zone4Item = new ToolStripMenuItem(FormatHardwareZone(3, null)) { Enabled = false };
+          lightingControlMenu.DropDownItems.Add(zone1Item);
+          lightingControlMenu.DropDownItems.Add(zone2Item);
+          lightingControlMenu.DropDownItems.Add(zone3Item);
+          lightingControlMenu.DropDownItems.Add(zone4Item);
         } else if (kbType == NbKeyboardLightingType.OneZoneWithNumpad || kbType == NbKeyboardLightingType.OneZoneWithoutNumpad) {
-          if (colors != null && colors.Length == 4) {
-            singleZoneItem = new ToolStripMenuItem($"{Strings.LightingSingleZoneColor}: RGB({colors[0].R},{colors[0].G},{colors[0].B})") { Enabled = false };
-            lightingControlMenu.DropDownItems.Add(singleZoneItem);
-          }
+          singleZoneItem = new ToolStripMenuItem(FormatHardwareZone(0, null)) { Enabled = false };
+          lightingControlMenu.DropDownItems.Add(singleZoneItem);
         }
 
 
@@ -1077,32 +1102,32 @@ namespace OmenSuperHub {
           if (!lightingRuntimeReady || lightingStatusRefreshRunning) return;
           lightingStatusRefreshRunning = true;
           try {
+            // 启动恢复（含语言布局初始化）必须先完成，避免硬件刷新与恢复写入交错。
+            if (lightingStartupRestore != null) {
+              try { await lightingStartupRestore; }
+              catch (Exception) { /* 启动任务已记录异常；仍尝试读取实际状态。 */ }
+            }
             ZoneLightingState state = await lightingRuntime.RefreshZoneKeyboardStateAsync();
             if (state == null) {
               if (kbType == NbKeyboardLightingType.Normal)
-                brightnessItem.Text = NotebookLightingRuntime.FormatNormalBacklightStatus(-1);
+                brightnessItem.Text = FormatHardwareBrightness(-1);
               return;
             }
-            byte b = state.Brightness >= 0 ? (byte)Math.Min(255, state.Brightness) : brightness;
-            var c = state.ZoneColors != null && state.ZoneColors.Count == 4 ? state.ZoneColors.ToArray() : colors;
-            brightnessItem.Text = kbType == NbKeyboardLightingType.Normal
-              ? NotebookLightingRuntime.FormatNormalBacklightStatus(state.Brightness)
-              : $"{Strings.LightingBrightnessStatus}: {b}%";
-
-            if (kbType == 0)
-              UpdateCheckedState("lightSwitch", b == 228 ? Strings.LightingOn : Strings.LightingOff);
+            int b = state.Brightness >= 0 ? Math.Min(255, state.Brightness) : -1;
+            var c = state.ZoneColors != null && state.ZoneColors.Count == 4 ? state.ZoneColors.ToArray() : null;
+            brightnessItem.Text = FormatHardwareBrightness(b);
 
             if (animationItem != null) {
               int anim = state.AnimationEffect;
-              animationItem.Text = $"{Strings.LightingAnimationStatus}: {(anim != -1 ? "ID " + anim : Strings.LightingAnimationNone)}";
+              animationItem.Text = $"{Strings.LightingHardwareStatus} · {Strings.LightingAnimationStatus}: {(anim != -1 ? "ID " + anim : Strings.LightingAnimationNone)}";
             }
 
             if (c != null && c.Length == 4) {
-              if (zone1Item != null) zone1Item.Text = $"{Strings.LightingZoneTag}1: RGB({c[0].R},{c[0].G},{c[0].B})";
-              if (zone2Item != null) zone2Item.Text = $"{Strings.LightingZoneTag}2: RGB({c[1].R},{c[1].G},{c[1].B})";
-              if (zone3Item != null) zone3Item.Text = $"{Strings.LightingZoneTag}3: RGB({c[2].R},{c[2].G},{c[2].B})";
-              if (zone4Item != null) zone4Item.Text = $"{Strings.LightingZoneTag}4: RGB({c[3].R},{c[3].G},{c[3].B})";
-              if (singleZoneItem != null) singleZoneItem.Text = $"{Strings.LightingSingleZoneColor}: RGB({c[0].R},{c[0].G},{c[0].B})";
+              if (zone1Item != null) zone1Item.Text = FormatHardwareZone(0, c[0]);
+              if (zone2Item != null) zone2Item.Text = FormatHardwareZone(1, c[1]);
+              if (zone3Item != null) zone3Item.Text = FormatHardwareZone(2, c[2]);
+              if (zone4Item != null) zone4Item.Text = FormatHardwareZone(3, c[3]);
+              if (singleZoneItem != null) singleZoneItem.Text = FormatHardwareZone(0, c[0]);
             }
           } finally {
             lightingStatusRefreshRunning = false;
