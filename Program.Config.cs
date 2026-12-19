@@ -260,6 +260,7 @@ namespace OmenSuperHub {
         tdLogon.Settings.StopIfGoingOnBatteries = false;
         tdLogon.Settings.ExecutionTimeLimit = TimeSpan.Zero;
         tdLogon.Settings.AllowHardTerminate = false;
+        tdLogon.Settings.MultipleInstances = TaskInstancesPolicy.IgnoreNew;
 
         ts.RootFolder.RegisterTaskDefinition(@"OmenSuperHub_Logon", tdLogon);
         //Console.WriteLine("任务二已创建：用户登录时重启。");

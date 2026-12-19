@@ -4,12 +4,14 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Management;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -144,6 +146,7 @@ namespace OmenSuperHub {
 
     // Cache last written values to avoid unnecessary disk reads/writes
     static string lastCpuText = null, lastGpuText = null, lastFanText = null, pawnIOState = "";
+    static int syncDataToTxtRunning;
     static string tempDisplayMode = "smoothed"; // 温度显示方式：smoothed=平滑值, raw=原始值
     static int? platformMaxFanSpeed = null; // 平台最大转速（RPM），由LoadDefaultFanConfig获取后缓存
     static SortedDictionary<float, int> CPUTempFanMap = new SortedDictionary<float, int>();
@@ -174,6 +177,14 @@ namespace OmenSuperHub {
     static SynchronizationContext uiContext;
     //static Stopwatch sw = Stopwatch.StartNew();
 
+    // 主程序在整台机器上只允许一个实例；硬件监控子进程不参与该仲裁。
+    const string MainInstanceMutexName = @"Global\OmenSuperHub.MainInstance";
+    const string InteractiveInstanceEventName = @"Global\OmenSuperHub.InteractiveInstance";
+    const string InstanceShutdownMessage = "OmenSuperHubShutdown";
+    static EventWaitHandle interactiveInstanceEvent;
+    static volatile bool exitRequested;
+    static int exitStarted;
+
     [STAThread]
     static void Main(string[] args) {
       //Console.WriteLine($"0.1: {sw.ElapsedMilliseconds}ms");
@@ -182,26 +193,42 @@ namespace OmenSuperHub {
         return;
       }
 
-      // ── 静默重启模式：由任务计划登录触发器调用
-      if (args.Length > 0 && args[0] == "--relaunch") {
-        // 终止其他已有实例
-        var currentId = Process.GetCurrentProcess().Id;
-        foreach (var proc in Process.GetProcessesByName("OmenSuperHub")) {
-          if (proc.Id == currentId) continue;
-          try { proc.Kill(); proc.WaitForExit(3000); } catch { }
-        }
-        // 启动新实例（不带参数，走正常流程）
-        Process.Start(new ProcessStartInfo {
-          FileName = Application.ExecutablePath,
-          UseShellExecute = true
-        });
-        return; // 本实例立即退出，不做任何初始化
+      // 首次交互登录时，请求 Session 0 实例正常退出并完成交接；
+      // 已有交互实例时（包括后续 RDP 登录）直接跳过，不再强杀其他进程。
+      bool relaunch = args.Length > 0 && args[0] == "--relaunch";
+      if (relaunch) {
+        if (IsInteractiveInstanceRunning())
+          return;
+        if (IsMainInstanceRunning())
+          RequestExistingInstanceShutdown();
       }
 
       bool isNewInstance;
-      using (Mutex mutex = new Mutex(true, "MyUniqueAppMutex", out isNewInstance)) {
-        if (!isNewInstance) {
+      using (Mutex mutex = CreateMainInstanceMutex(out isNewInstance)) {
+        if (mutex == null)
           return;
+
+        bool ownsMutex = isNewInstance;
+        if (!ownsMutex) {
+          try {
+            // 登录交接允许等待旧实例完成清理；普通重复启动只检测后立即退出。
+            ownsMutex = mutex.WaitOne(relaunch ? TimeSpan.FromSeconds(15) : TimeSpan.Zero);
+          } catch (AbandonedMutexException) {
+            // 上一个实例异常结束时，当前等待者已经获得锁，可以安全接管。
+            ownsMutex = true;
+          }
+        }
+        if (!ownsMutex)
+          return;
+
+        if (Process.GetCurrentProcess().SessionId != 0) {
+          try {
+            interactiveInstanceEvent = new EventWaitHandle(
+                true, EventResetMode.ManualReset, InteractiveInstanceEventName);
+          } catch (Exception ex) {
+            // 全局 Mutex 仍提供单实例保护；事件创建失败不能导致第二个实例继续启动。
+            Debug.WriteLine($"Interactive instance event creation failed: {ex}");
+          }
         }
 
         if (Environment.OSVersion.Version.Major >= 6) {
@@ -360,8 +387,78 @@ namespace OmenSuperHub {
         //Console.WriteLine($"IsIntelGraphics: {OmenHsaClient.IsIntelGraphics()}");
 
         Logger.Info($"version: {version}");
-        Application.Run();
+        try {
+          if (exitRequested)
+            Exit();
+          else
+            Application.Run();
+        } finally {
+          interactiveInstanceEvent?.Dispose();
+          interactiveInstanceEvent = null;
+          if (ownsMutex) {
+            try { mutex.ReleaseMutex(); } catch (ApplicationException) { }
+          }
+        }
       }
+    }
+
+    static Mutex CreateMainInstanceMutex(out bool createdNew) {
+      try {
+        return new Mutex(true, MainInstanceMutexName, out createdNew);
+      } catch (Exception ex) {
+        // 无法确认实例所有权时必须 fail closed，避免无保护地启动第二套硬件控制。
+        createdNew = false;
+        Debug.WriteLine($"Main instance mutex creation failed: {ex}");
+        return null;
+      }
+    }
+
+    static bool IsMainInstanceRunning() {
+      Mutex existing = null;
+      try {
+        if (!Mutex.TryOpenExisting(MainInstanceMutexName, out existing))
+          return false;
+        return true;
+      } catch (Exception ex) {
+        // 对象存在但当前身份无权打开时也按已有实例处理。
+        Debug.WriteLine($"Main instance mutex query failed: {ex}");
+        return true;
+      } finally {
+        existing?.Dispose();
+      }
+    }
+
+    static bool IsInteractiveInstanceRunning() {
+      EventWaitHandle existing = null;
+      try {
+        if (!EventWaitHandle.TryOpenExisting(InteractiveInstanceEventName, out existing))
+          return false;
+        return IsMainInstanceRunning();
+      } catch (Exception ex) {
+        Debug.WriteLine($"Interactive instance event query failed: {ex}");
+        // 查询失败时不发送关闭请求，避免误终止当前交互实例。
+        return IsMainInstanceRunning();
+      } finally {
+        existing?.Dispose();
+      }
+    }
+
+    static void RequestExistingInstanceShutdown() {
+      for (int attempt = 0; attempt < 3; attempt++) {
+        try {
+          using (var client = new NamedPipeClientStream(
+                     ".", "OmenSuperHubPipe", PipeDirection.Out, PipeOptions.None)) {
+            client.Connect(1500);
+            using (var writer = new StreamWriter(client, new UTF8Encoding(false)))
+              writer.Write(InstanceShutdownMessage);
+          }
+          return;
+        } catch (Exception ex) {
+          Debug.WriteLine($"Instance shutdown request failed: {ex}");
+          Thread.Sleep(200);
+        }
+      }
+      // 请求失败时，后续 Mutex 等待会超时并退出，不会绕过旧实例强行启动。
     }
 
     private static void SetBrowserEmulationForWebBrowser() {
@@ -1340,6 +1437,7 @@ namespace OmenSuperHub {
 
     static void SyncDataToTxt() {
       if (dataLocalize != "on") return;
+      if (Interlocked.CompareExchange(ref syncDataToTxtRunning, 1, 0) != 0) return;
       System.Threading.Tasks.Task.Run(() => {
         try {
           // 获取程序根目录
@@ -1357,7 +1455,7 @@ namespace OmenSuperHub {
           // 仅当与上次内存中保存的值不同时才写入磁盘，避免不必要的 I/O
           try {
             if (lastCpuText == null || lastCpuText != cpuText) {
-              File.WriteAllText(Path.Combine(basePath, "cpu_temp.txt"), cpuText);
+              WriteTextAtomically(Path.Combine(basePath, "cpu_temp.txt"), cpuText);
               lastCpuText = cpuText;
             }
           } catch (Exception ex) {
@@ -1366,7 +1464,7 @@ namespace OmenSuperHub {
 
           try {
             if (lastGpuText == null || lastGpuText != gpuText) {
-              File.WriteAllText(Path.Combine(basePath, "gpu_temp.txt"), gpuText);
+              WriteTextAtomically(Path.Combine(basePath, "gpu_temp.txt"), gpuText);
               lastGpuText = gpuText;
             }
           } catch (Exception ex) {
@@ -1375,7 +1473,7 @@ namespace OmenSuperHub {
 
           try {
             if (lastFanText == null || lastFanText != fanText) {
-              File.WriteAllText(Path.Combine(basePath, "fan_rpm.txt"), fanText);
+              WriteTextAtomically(Path.Combine(basePath, "fan_rpm.txt"), fanText);
               lastFanText = fanText;
             }
           } catch (Exception ex) {
@@ -1385,8 +1483,33 @@ namespace OmenSuperHub {
         } catch (Exception ex) {
           // 忽略文件被占用的偶发错误，或者在这里记录日志
           Logger.Error("Sync error: " + ex.Message);
+        } finally {
+          Interlocked.Exchange(ref syncDataToTxtRunning, 0);
         }
       });
+    }
+
+    static void WriteTextAtomically(string path, string content) {
+      string temporaryPath = $"{path}.{Process.GetCurrentProcess().Id}.tmp";
+      try {
+        using (var stream = new FileStream(
+                   temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(stream, new UTF8Encoding(false))) {
+          writer.Write(content);
+        }
+
+        if (File.Exists(path))
+          File.Replace(temporaryPath, path, null);
+        else
+          File.Move(temporaryPath, path);
+      } finally {
+        try {
+          if (File.Exists(temporaryPath))
+            File.Delete(temporaryPath);
+        } catch (Exception ex) {
+          Debug.WriteLine($"Temporary sync file cleanup failed: {ex}");
+        }
+      }
     }
 
     // 硬件传感器查询
@@ -1782,6 +1905,8 @@ namespace OmenSuperHub {
     }
 
     static void Exit() {
+      if (Interlocked.Exchange(ref exitStarted, 1) != 0)
+        return;
       _pipeCts?.Cancel();
       // 只释放 XTU WCF 连接，不再管理任何宿主进程。
       CpuVoltageService.Shutdown();

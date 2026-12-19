@@ -936,24 +936,48 @@ namespace OmenSuperHub {
     }
 
     static CancellationTokenSource _pipeCts;
+
+    static void RequestExitFromPipe() {
+      exitRequested = true;
+      SynchronizationContext context = uiContext;
+      if (context != null)
+        context.Post(_ => Exit(), null);
+    }
+
     static void getOmenKeyTask() {
       _pipeCts = new CancellationTokenSource();
       var token = _pipeCts.Token;
-      System.Threading.Tasks.Task.Run(() => {
+      System.Threading.Tasks.Task.Run(async () => {
+        int consecutiveFailures = 0;
         while (!token.IsCancellationRequested) {
           try {
             using (var pipeServer = new NamedPipeServerStream("OmenSuperHubPipe", PipeDirection.In)) {
-              pipeServer.WaitForConnection();
+              await pipeServer.WaitForConnectionAsync(token).ConfigureAwait(false);
+              consecutiveFailures = 0;
               using (var reader = new StreamReader(pipeServer)) {
-                string message = reader.ReadToEnd();
-                if (message.Contains("OmenKeyTriggered") && !omenKeyTriggered)
+                string message = await reader.ReadToEndAsync().ConfigureAwait(false);
+                if (string.Equals(message.Trim(), InstanceShutdownMessage, StringComparison.Ordinal)) {
+                  RequestExitFromPipe();
+                } else if (message.Contains("OmenKeyTriggered") && !omenKeyTriggered) {
                   omenKeyTriggered = true;
+                }
               }
             }
           } catch (Exception) when (token.IsCancellationRequested) {
             break;
           } catch (Exception ex) {
+            consecutiveFailures++;
             Logger.Error("Pipe error: " + ex.Message);
+            if (consecutiveFailures >= 3) {
+              Logger.Error("Pipe listener disabled after repeated failures.");
+              break;
+            }
+            try {
+              // 管道被占用等持久错误不能形成无等待重试，避免后台线程占满 CPU。
+              await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+              break;
+            }
           }
         }
       }, token);
