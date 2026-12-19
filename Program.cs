@@ -138,6 +138,7 @@ namespace OmenSuperHub {
     static float CPUPower = 0, GPUPower = 0, CPUFrequency = 0f, GPUFrequency = 0f, rawPowerCPU = 0f, rawPowerGPU = 0f, rawFrequencyCPU = 0f, rawFrequencyGPU = 0f;
     static bool rawGotGPU = false;
     static volatile bool tempReady = false;   // 子进程首次输出有效温度后置 true
+    static volatile bool initTray = false;    // 托盘及更新定时器已就绪，允许首帧刷新 UI
     static volatile bool cpuTempReady = false; // CPU 温度已初始化给平滑值，允许参与风扇控制
     static volatile bool gpuTempReady = false; // GPU 温度已初始化给平滑值，允许参与风扇控制
     static volatile bool hwMonitorStopping = false; // 主动停止时置 true，阻止 Exited 自动重启
@@ -309,10 +310,16 @@ namespace OmenSuperHub {
         });
         //var t10 = Task.Run(() => isTwoBytePL4 = IsTwoBytePL4Supported());
 
+        // 监控初始化与其他启动任务并行，提前缓存完整首帧；UI 就绪前不会访问托盘或浮窗。
+        LoadStartupMonitorSettings();
+        if (monitorCPU || monitorGPU)
+          StartHardwareMonitor();
+
         //Console.WriteLine($"1: {sw.ElapsedMilliseconds}ms");
         Task.WaitAll(t1, t2, t3, t4, t5, t6, t7, t8, t9);
         //Console.WriteLine($"2: {sw.ElapsedMilliseconds}ms");
-        UpdateStartupHardwareInfoLog();
+        // 日志硬件信息采集包含 WMI 和外部进程调用，不应阻塞托盘初始化。
+        Task.Run(() => UpdateStartupHardwareInfoLog());
 
         if (FourZoneSupportHelper.IsAnimationSupported(kbType, deviceType, cycleNumber)) {
           supportAni = true;
@@ -929,17 +936,8 @@ namespace OmenSuperHub {
 
           if (!tempReady) {
             tempReady = true;
-            // 首次获取到数据立即刷新
-            try {
-              QueryHardware();
-            } catch (Exception ex) {
-              Logger.Error($"[UpdateTooltip] QueryHardware 异常: {ex.Message}");
-            }
-            UpdateFloatingText();
-            UpdateTrayIconText();
-
-            if (customIcon == "dynamic")
-              UpdateDynamicIcon();
+            // 子进程可能早于托盘返回完整首帧；先保留传感器值，待 UI 就绪后再刷新。
+            TryRefreshInitialMonitorData();
           }
         }
       };
@@ -972,6 +970,22 @@ namespace OmenSuperHub {
         // 全部配置发送完成后再放行子进程采样，保证首帧使用同一批配置。
         hwMonitorIn.WriteLine("START");
       } catch (Exception) { }
+    }
+
+    static void TryRefreshInitialMonitorData() {
+      if (!initTray || !tempReady)
+        return;
+
+      try {
+        QueryHardware();
+      } catch (Exception ex) {
+        Logger.Error($"[UpdateTooltip] QueryHardware 异常: {ex.Message}");
+      }
+      UpdateFloatingText();
+      UpdateTrayIconText();
+
+      if (customIcon == "dynamic")
+        UpdateDynamicIcon();
     }
 
     static void SetGpuMonitorState(bool enable) {

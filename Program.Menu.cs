@@ -69,6 +69,10 @@ namespace OmenSuperHub {
       tooltipUpdateTimer.Elapsed += (s, e) => UpdateTooltip();
       tooltipUpdateTimer.AutoReset = true; // Ensure the timer keeps running
       tooltipUpdateTimer.Start();
+
+      // 若监控子进程已提前取得首帧，在托盘和更新定时器就绪后立即使用缓存值刷新。
+      initTray = true;
+      TryRefreshInitialMonitorData();
     }
 
     static void BuildTrayMenu(ContextMenuStrip menu) {

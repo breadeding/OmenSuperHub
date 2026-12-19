@@ -208,12 +208,45 @@ namespace OmenSuperHub {
       }
     }
 
+    // 任务已存在且关键定义未变化时直接复用，避免每次启动都向 Task Scheduler 重写。
+    static bool IsAutoStartTaskCurrent(TaskService ts, string taskName, string exePath,
+        string arguments, TaskTriggerType triggerType, bool hidden, bool ignoreNewInstances) {
+      var existingTask = ts.FindTask(taskName);
+      if (existingTask == null)
+        return false;
+
+      TaskDefinition actual = existingTask.Definition;
+      if (!actual.Settings.Enabled || actual.Actions.Count != 1 || actual.Triggers.Count != 1)
+        return false;
+      if (!(actual.Actions[0] is ExecAction action) || actual.Triggers[0].TriggerType != triggerType)
+        return false;
+
+      string actualPath = (action.Path ?? "").Trim().Trim('"');
+      string expectedPath = (exePath ?? "").Trim().Trim('"');
+      if (!string.Equals(actualPath, expectedPath, StringComparison.OrdinalIgnoreCase) ||
+          !string.Equals((action.Arguments ?? "").Trim(), (arguments ?? "").Trim(), StringComparison.Ordinal))
+        return false;
+
+      if (actual.Principal.RunLevel != TaskRunLevel.Highest ||
+          actual.Settings.Hidden != hidden ||
+          actual.Settings.DisallowStartIfOnBatteries ||
+          actual.Settings.StopIfGoingOnBatteries ||
+          actual.Settings.AllowHardTerminate ||
+          actual.Settings.ExecutionTimeLimit != TimeSpan.Zero)
+        return false;
+
+      return !ignoreNewInstances || actual.Settings.MultipleInstances == TaskInstancesPolicy.IgnoreNew;
+    }
+
     // 任务计划程序
     static void AutoStartEnable() {
       string currentPath = AppDomain.CurrentDomain.BaseDirectory;
       string exePath = Path.Combine(currentPath, "OmenSuperHub.exe");
 
       using (TaskService ts = new TaskService()) {
+        if (IsAutoStartTaskCurrent(ts, "OmenSuperHub", exePath, null, TaskTriggerType.Boot, false, false) &&
+            IsAutoStartTaskCurrent(ts, "OmenSuperHub_Logon", exePath, "--relaunch", TaskTriggerType.Logon, true, true))
+          return;
 
         // ── 任务一：系统启动时以 SYSTEM 账户启动 ──────────────────────────
         TaskDefinition tdBoot = ts.NewTask();
@@ -959,6 +992,36 @@ namespace OmenSuperHub {
       SetMenuItemChecked("showGPUTempGroup", Strings.MonitorGpuTempLabel, showGPUTemp);
       SetMenuItemChecked("showGPUPowerGroup", Strings.MonitorGpuPowerLabel, showGPUPower);
       SetMenuItemChecked("showGPUFrequencyGroup", Strings.MonitorGpuFrequencyLabel, showGPUFrequency);
+    }
+
+    // 启动早期只读取监控子进程所需配置，避免等待完整 RestoreConfig 后才创建子进程。
+    static void LoadStartupMonitorSettings() {
+      try {
+        using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\OmenSuperHub")) {
+          if (key == null)
+            return;
+
+          string presetKey = (string)key.GetValue("CurrentPreset", "");
+          if (presetKey == "PresetCustom1" || presetKey == "PresetCustom2" || presetKey == "PresetCustom3") {
+            using (RegistryKey customKey = Registry.CurrentUser.OpenSubKey($@"Software\OmenSuperHub\{presetKey}")) {
+              if (customKey != null) {
+                ReadStartupMonitorValues(customKey);
+                return;
+              }
+            }
+          }
+          ReadStartupMonitorValues(key);
+        }
+      } catch (Exception ex) {
+        Logger.Error($"LoadStartupMonitorSettings: {ex.Message}");
+      }
+    }
+
+    static void ReadStartupMonitorValues(RegistryKey key) {
+      monitorCPU = Convert.ToBoolean(key.GetValue("MonitorCPU", monitorCPU));
+      monitorGPU = Convert.ToBoolean(key.GetValue("MonitorGPU", monitorGPU));
+      monitorRefreshRate = (string)key.GetValue("MonitorRefreshRate", monitorRefreshRate);
+      tempDisplayMode = (string)key.GetValue("TempDisplayMode", tempDisplayMode);
     }
 
     /// <summary>
