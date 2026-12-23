@@ -82,6 +82,12 @@ namespace OmenSuperHub {
     [DllImport("shell32.dll", SetLastError = true)]
     static extern int Shell_NotifyIconGetRect(ref NOTIFYICONIDENTIFIER identifier, out RECT iconRect);
 
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    static extern IntPtr FindWindow(string className, string windowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    static extern int RegisterWindowMessage(string message);
+
     [StructLayout(LayoutKind.Sequential)]
     struct RECT { public int left, top, right, bottom; }
 
@@ -189,16 +195,20 @@ namespace OmenSuperHub {
       // 已有交互实例时（包括后续 RDP 登录）直接跳过，不再强杀其他进程。
       bool relaunch = args.Length > 0 && args[0] == "--relaunch";
       if (relaunch) {
-        if (IsInteractiveInstanceRunning())
+        if (IsInteractiveInstanceRunning()) {
+          Logger.Info("已存在交互实例，本次 --relaunch 启动直接退出。");
           return;
+        }
         if (IsMainInstanceRunning())
           RequestExistingInstanceShutdown();
       }
 
       bool isNewInstance;
       using (Mutex mutex = CreateMainInstanceMutex(out isNewInstance)) {
-        if (mutex == null)
+        if (mutex == null) {
+          Logger.Error("主实例 Mutex 创建失败，无法确认实例所有权，本次启动退出。");
           return;
+        }
 
         bool ownsMutex = isNewInstance;
         if (!ownsMutex) {
@@ -210,8 +220,12 @@ namespace OmenSuperHub {
             ownsMutex = true;
           }
         }
-        if (!ownsMutex)
+        if (!ownsMutex) {
+          Logger.Error(relaunch
+            ? "登录交接等待旧实例退出超时(15s)，本次启动退出；旧实例可能未收到关闭请求。"
+            : "已存在主实例，重复启动退出。");
           return;
+        }
 
         if (Process.GetCurrentProcess().SessionId != 0) {
           try {
@@ -451,9 +465,10 @@ namespace OmenSuperHub {
             using (var writer = new StreamWriter(client, new UTF8Encoding(false)))
               writer.Write(InstanceShutdownMessage);
           }
+          Logger.Info("已通过命名管道请求旧实例退出，等待实例交接。");
           return;
         } catch (Exception ex) {
-          Debug.WriteLine($"Instance shutdown request failed: {ex}");
+          Logger.Error($"请求旧实例退出失败(第{attempt + 1}/3次): {ex.Message}");
           Thread.Sleep(200);
         }
       }
@@ -1203,6 +1218,43 @@ namespace OmenSuperHub {
 
       _trayScrollInvokeTarget?.Dispose();
       _trayScrollInvokeTarget = null;
+    }
+
+    // ── 托盘图标的 shell 就绪等待与自动重建 ────────────────────────────
+    static int taskbarCreatedMessage;
+    static TrayShellWindow trayShellWindow;
+
+    // 登录初期通知区域可能尚未就绪，NIM_ADD 失败后 .NET 不会自动重试；
+    // 仅交互会话等待 shell，Session 0 实例没有桌面 shell，直接跳过。
+    static void WaitForShellReady() {
+      if (Process.GetCurrentProcess().SessionId == 0) return;
+      var sw = Stopwatch.StartNew();
+      while (sw.ElapsedMilliseconds < 30000) {
+        if (FindWindow("Shell_TrayWnd", null) != IntPtr.Zero) {
+          if (sw.ElapsedMilliseconds > 0)
+            Logger.Info($"资源管理器通知区域已就绪，等待耗时 {sw.ElapsedMilliseconds} ms。");
+          return;
+        }
+        Thread.Sleep(500);
+      }
+      Logger.Error("等待资源管理器通知区域就绪超时(30s)，仍继续创建托盘图标，后续由自检重试。");
+    }
+
+    // 接收 Explorer 启动/重启广播的隐藏窗口，必须在主 UI 线程创建。
+    sealed class TrayShellWindow : NativeWindow {
+      public TrayShellWindow() {
+        CreateHandle(new CreateParams { Caption = "OmenSuperHub Tray Shell Watcher" });
+      }
+
+      protected override void WndProc(ref Message m) {
+        if (m.Msg == taskbarCreatedMessage) {
+          Logger.Info("收到 TaskbarCreated 广播，重新添加托盘图标。");
+          try { RecreateTrayIcon(); } catch (Exception ex) {
+            Logger.Error($"TaskbarCreated 重建托盘图标失败: {ex}");
+          }
+        }
+        base.WndProc(ref m);
+      }
     }
 
     // 获取托盘图标屏幕矩形；失败时返回 Rectangle.Empty

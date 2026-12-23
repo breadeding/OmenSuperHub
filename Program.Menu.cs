@@ -24,12 +24,21 @@ namespace OmenSuperHub {
     static ToolStripMenuItem languageMenu;
 
     static void InitTrayIcon() {
+      // 登录自启时可能早于资源管理器就绪，先等待通知区域可用，避免 NIM_ADD 静默失败。
+      WaitForShellReady();
+      if (Process.GetCurrentProcess().SessionId != 0) {
+        // Explorer 启动/重启后广播 TaskbarCreated，需要重新添加托盘图标。
+        taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
+        trayShellWindow = new TrayShellWindow();
+      }
+
       trayIcon = new NotifyIcon() {
         Icon = Properties.Resources.smallfan,
         ContextMenuStrip = new ContextMenuStrip(),
         Visible = true
       };
       trayIcon.MouseClick += TrayIcon_MouseClick;
+      StartTrayIconSelfCheck();
 
       try {
         // 读取图标配置
@@ -75,6 +84,44 @@ namespace OmenSuperHub {
       // 若监控子进程已提前取得首帧，在托盘和更新定时器就绪后立即使用缓存值刷新。
       initTray = true;
       TryRefreshInitialMonitorData();
+    }
+
+    // Explorer 未就绪或重启后，原 NIM_ADD 可能已失效；
+    // Visible 先 false 再 true，强制重新向 shell 注册图标。
+    static void RecreateTrayIcon() {
+      if (trayIcon == null) return;
+      trayIcon.Visible = false;
+      trayIcon.Visible = true;
+    }
+
+    // 启动后周期性确认图标已真实注册到 shell；Shell_TrayWnd 就绪但通知区域
+    // 尚未接受图标时，TaskbarCreated 可能已经广播过，只能靠自检兜底。
+    static void StartTrayIconSelfCheck() {
+      if (Process.GetCurrentProcess().SessionId == 0) return;
+      int attempts = 0;
+      var verifyTimer = new System.Windows.Forms.Timer { Interval = 15000 };
+      verifyTimer.Tick += (s, e) => {
+        try {
+          if (!GetTrayIconRect().IsEmpty) {
+            verifyTimer.Stop();
+            verifyTimer.Dispose();
+            return;
+          }
+          if (FindWindow("Shell_TrayWnd", null) == IntPtr.Zero)
+            return; // shell 尚未启动，等待 TaskbarCreated 或下一轮自检
+          attempts++;
+          Logger.Error($"托盘图标自检未找到已注册的图标(第{attempts}次)，尝试重新添加。");
+          RecreateTrayIcon();
+          if (attempts >= 20) {
+            verifyTimer.Stop();
+            verifyTimer.Dispose();
+            Logger.Error("托盘图标多次重试仍未注册成功，停止自检。");
+          }
+        } catch (Exception ex) {
+          Logger.Error($"托盘图标自检异常: {ex}");
+        }
+      };
+      verifyTimer.Start();
     }
 
     static void BuildTrayMenu(ContextMenuStrip menu) {
