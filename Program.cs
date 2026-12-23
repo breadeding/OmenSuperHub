@@ -203,29 +203,9 @@ namespace OmenSuperHub {
           RequestExistingInstanceShutdown();
       }
 
-      bool isNewInstance;
-      using (Mutex mutex = CreateMainInstanceMutex(out isNewInstance)) {
-        if (mutex == null) {
-          Logger.Error("主实例 Mutex 创建失败，无法确认实例所有权，本次启动退出。");
+      using (Mutex mutex = AcquireMainInstanceMutex(relaunch, out bool ownsMutex)) {
+        if (mutex == null)
           return;
-        }
-
-        bool ownsMutex = isNewInstance;
-        if (!ownsMutex) {
-          try {
-            // 登录交接允许等待旧实例完成清理；普通重复启动只检测后立即退出。
-            ownsMutex = mutex.WaitOne(relaunch ? TimeSpan.FromSeconds(15) : TimeSpan.Zero);
-          } catch (AbandonedMutexException) {
-            // 上一个实例异常结束时，当前等待者已经获得锁，可以安全接管。
-            ownsMutex = true;
-          }
-        }
-        if (!ownsMutex) {
-          Logger.Error(relaunch
-            ? "登录交接等待旧实例退出超时(15s)，本次启动退出；旧实例可能未收到关闭请求。"
-            : "已存在主实例，重复启动退出。");
-          return;
-        }
 
         if (Process.GetCurrentProcess().SessionId != 0) {
           try {
@@ -415,13 +395,59 @@ namespace OmenSuperHub {
       }
     }
 
+    // 获取主实例 Mutex 并确认所有权。登录交接时旧实例正在退出，同名内核对象
+    // 可能暂时无法创建或尚未释放；直接退出会导致旧实例已退、新实例也没起来，
+    // 因此在宽限期内重试，直到取得所有权或预算耗尽。
+    static Mutex AcquireMainInstanceMutex(bool relaunch, out bool ownsMutex) {
+      ownsMutex = false;
+      var deadline = DateTime.UtcNow + (relaunch ? TimeSpan.FromSeconds(60) : TimeSpan.Zero);
+      int retries = 0;
+      while (true) {
+        Mutex mutex = CreateMainInstanceMutex(out bool createdNew);
+        if (mutex != null) {
+          if (createdNew) {
+            ownsMutex = true;
+            return mutex;
+          }
+          try {
+            TimeSpan remaining = deadline - DateTime.UtcNow;
+            if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+            // 普通重复启动只检测一次；登录交接在剩余预算内等待旧实例释放。
+            ownsMutex = mutex.WaitOne(relaunch ? remaining : TimeSpan.Zero);
+            if (ownsMutex) {
+              if (retries > 0)
+                Logger.Info($"登录交接在 {retries} 次重试后取得主实例所有权。");
+              return mutex;
+            }
+          } catch (AbandonedMutexException) {
+            // 上一个实例异常结束时，当前等待者已经获得锁，可以安全接管。
+            ownsMutex = true;
+            return mutex;
+          }
+          if (!relaunch) {
+            Logger.Error("已存在主实例，重复启动退出。");
+            mutex.Dispose();
+            return null;
+          }
+          mutex.Dispose();
+        }
+
+        if (DateTime.UtcNow >= deadline) {
+          Logger.Error("登录交接等待旧实例退出超时(60s)，本次启动退出；旧实例可能未收到关闭请求或退出过慢。");
+          return null;
+        }
+        retries++;
+        Thread.Sleep(1000);
+      }
+    }
+
     static Mutex CreateMainInstanceMutex(out bool createdNew) {
       try {
         return new Mutex(true, MainInstanceMutexName, out createdNew);
       } catch (Exception ex) {
         // 无法确认实例所有权时必须 fail closed，避免无保护地启动第二套硬件控制。
         createdNew = false;
-        Debug.WriteLine($"Main instance mutex creation failed: {ex}");
+        Logger.Error($"主实例 Mutex 创建失败: {ex.GetType().Name}: {ex.Message}");
         return null;
       }
     }
