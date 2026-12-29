@@ -185,6 +185,17 @@ namespace OmenSuperHub {
 
     [STAThread]
     static void Main(string[] args) {
+      // Let OGH users manage lighting without loading OSH performance profiles.
+      if (args.Length == 1 && args[0] == "--light-studio") {
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        LoadLanguageSetting();
+        LoadColorModeSetting();
+        AppTheme.SetMode(colorMode);
+        LightStudioControl.Open(standalone: true);
+        return;
+      }
       //Console.WriteLine($"0.1: {sw.ElapsedMilliseconds}ms");
       if (args.Length > 0 && args[0] == "--hwmonitor") {
         RunHardwareMonitor();

@@ -1576,6 +1576,8 @@ namespace OmenSuperHub {
       menu.Items.Add(omenKeyMenu);
 
       ToolStripMenuItem settingMenu = new ToolStripMenuItem(Strings.OtherSettings);
+      settingMenu.DropDownItems.Add(new ToolStripMenuItem("OMEN Light Studio…", null,
+        (s, e) => LightStudioControl.Open()));
       ToolStripMenuItem colorModeMenu = new ToolStripMenuItem(Strings.ColorModeMenu);
       var colorModes = new (string label, string code)[] {
         (Strings.ColorModeLight, AppTheme.LightMode),

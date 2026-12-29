@@ -45,6 +45,121 @@
     public static string HwMonitor => T("硬件监控", "硬體監控", "HW Monitor");
     public static string FloatingBar => T("浮窗显示", "浮窗顯示", "Overlay");
     public static string OmenKeyMenu => T("Omen键", "Omen鍵", "Omen Key");
+
+    // OMEN Light Studio
+    public static string StudioStop => T(
+      "停止 Light Studio 后台",
+      "停止 Light Studio 背景程序",
+      "Stop Light Studio processes");
+    public static string StudioStart => T(
+      "启动 Light Studio",
+      "啟動 Light Studio",
+      "Start Light Studio");
+    public static string StudioRelease => T(
+      "解除重启拦截",
+      "解除重啟限制",
+      "Allow restarts");
+    public static string StudioRefresh => T(
+      "刷新",
+      "重新整理",
+      "Refresh");
+    public static string StudioHold => T(
+      "停止后阻止 Light Studio 后台自动重启",
+      "停止後防止 Light Studio 背景程序自動重啟",
+      "Keep Light Studio background processes stopped");
+    public static string StudioAlreadyOpen => T(
+      "请从任务栏切回已打开的 Light Studio 控制窗口。",
+      "請從工作列切換至已開啟的 Light Studio 控制視窗。",
+      "The Light Studio controls are already open. Switch to them from the taskbar.");
+    public static string StudioHint => T(
+      "只停止当前会话的灯效后台和助手，保留 OMEN Gaming Hub 和 OSH。\r\n勾选后，最小化仍会阻止重启。关闭窗口会解除限制，不会启动灯效。",
+      "只停止目前工作階段的燈效背景程序和助手，保留 OMEN Gaming Hub 和 OSH。\r\n勾選後，最小化仍會防止重啟。關閉視窗會解除限制，不會啟動燈效。",
+      "Only stops Light Studio in this session. OGH and OSH stay open.\r\nMinimize to keep blocking restarts. Close to lift the block.");
+    public static string StudioBackground => T(
+      "灯效主进程   ",
+      "燈效主程序   ",
+      "Background   ");
+    public static string StudioHelper => T(
+      "         灯效助手   ",
+      "         燈效助手   ",
+      "         Helper   ");
+    public static string StudioRunning => T(
+      "运行中",
+      "執行中",
+      "Running");
+    public static string StudioStopped => T(
+      "已停止",
+      "已停止",
+      "Stopped");
+    public static string StudioStoppingAgain => T(
+      "正在阻止灯效后台重启…",
+      "正在防止燈效背景程序重啟…",
+      "Stopping a restarted process…");
+    public static string StudioPolling => T(
+      "已阻止重启  ·  每 5 秒检查",
+      "已防止重啟  ·  每 5 秒檢查",
+      "Restarts blocked · 5 s checks");
+    public static string StudioHolding => T(
+      "已阻止灯效后台重启",
+      "已防止燈效背景程序重啟",
+      "Light Studio restarts blocked");
+    public static string StudioActive => T(
+      "灯效后台运行中",
+      "燈效背景程序執行中",
+      "Light Studio is running");
+    public static string StudioInactive => T(
+      "灯效后台已停止",
+      "燈效背景程序已停止",
+      "Light Studio is stopped");
+    public static string StudioIncomplete => T(
+      "操作未完成，请检查状态",
+      "操作未完成，請檢查狀態",
+      "Check the process status");
+    public static string StudioUnavailable => T(
+      "无法读取后台状态",
+      "無法讀取背景程序狀態",
+      "Cannot read process status");
+    public static string StudioStarting => T(
+      "正在启动 Light Studio…",
+      "正在啟動 Light Studio…",
+      "Starting Light Studio…");
+    public static string StudioStopping => T(
+      "正在停止灯效后台…",
+      "正在停止燈效背景程序…",
+      "Stopping Light Studio…");
+    public static string StudioMonitorError => T(
+      "无法监测后台重启。取消勾选阻止重启后可以单次停止。\n",
+      "無法監視背景程序重啟。取消勾選防止重啟後可以單次停止。\n",
+      "Cannot monitor restarts. Clear the checkbox to stop the processes once.\n");
+    public static string StudioStartTimeout => T(
+      "尚未检测到两个灯效进程。请查看灯效窗口，再点刷新。",
+      "尚未偵測到兩個燈效程序。請查看燈效視窗，再按重新整理。",
+      "One or both processes have not started. Check Light Studio, then refresh.");
+    public static string StudioStopTimeout => T(
+      "仍检测到灯效进程。请保存并关闭灯效编辑器，再试一次。",
+      "仍偵測到燈效程序。請儲存並關閉燈效編輯器，然後重試。",
+      "A lighting process is still running. Save and close the editor, then retry.");
+    public static string StudioWatchEnded => T(
+      "系统已停止进程通知。请再次点击“停止 Light Studio 后台”。",
+      "系統已停止程序通知。請再按一次「停止 Light Studio 背景程序」。",
+      "Process notifications stopped. Select Stop Light Studio processes again.");
+    public static string StudioTaskChanged => T(
+      "无法核实 HP 灯效助手的启动命令，已跳过该任务。",
+      "無法確認 HP 燈效助手的啟動命令，已略過該工作。",
+      "Could not verify the HP helper command. The task was left unchanged.");
+    public static string StudioEditorOpen => T(
+      "请先保存并关闭 Light Studio 编辑窗口，避免丢失灯效设置。",
+      "請先儲存並關閉 Light Studio 編輯視窗，以免遺失燈效設定。",
+      "Save and close the Light Studio editor before stopping the background processes.");
+    public static string StudioUnverified => T(
+      "无法确认 HP Light Studio 身份，已跳过该进程。",
+      "無法確認 HP Light Studio 身分，已略過該程序。",
+      "Could not verify the HP Light Studio package. The process was left running.");
+    public static string StudioTaskDisabled => T(
+      "HP 灯效助手任务已禁用，保留现有设置。",
+      "HP 燈效助手工作已停用，保留現有設定。",
+      "The HP helper task is disabled. Its settings were preserved.");
+
     public static string OtherSettings => T("其他设置", "其他設定", "Settings");
     public static string Help => T("帮助", "說明", "Help");
     public static string Exit => T("退出", "結束", "Exit");
