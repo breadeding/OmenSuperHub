@@ -352,6 +352,7 @@
     <Compile Include="Program.CpuVoltage.cs" />
     <Compile Include="Program.IccMax.cs" />
     <Compile Include="Program.Menu.cs" />
+    <Compile Include="LightStudioControl.cs" />
     <Compile Include="Program.OmenKey.cs" />
     <Compile Include="Properties\AssemblyVersion.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
